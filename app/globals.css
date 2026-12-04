@@ -16,3 +16,5 @@ footer{margin-top:35px;padding-top:38px;background:#0b101a;color:#eaeff8}.footer
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .admin-shell{display:grid;grid-template-columns:205px minmax(0,1fr);gap:24px;align-items:start}.admin-shell .admin-nav{flex-direction:column;margin:0;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;gap:5px}.admin-shell .admin-nav a{justify-content:flex-start}.admin-content{min-width:0}.admin-content>h2{margin-bottom:16px}
 @media(max-width:850px){.admin-shell{grid-template-columns:1fr}.admin-shell .admin-nav{flex-direction:row}.admin-shell .admin-nav a{justify-content:center}}
+
+.card-media img.reference-photo,.detail-photo img.reference-photo{mix-blend-mode:normal;object-fit:contain;padding:10px}
