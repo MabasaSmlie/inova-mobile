@@ -6,11 +6,25 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
+  "iphone-11-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 11 Product RED.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_11_Product_RED.jpg",
+    "author": "IToms",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "iphone-12": {
     "title": "IPhone 12 - 3.jpg",
     "author": "KKPCW",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_-_3.jpg",
     "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 12 Black 256g.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Black_256g.jpg",
+    "author": "茅野ふたば",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-13-pro": {
@@ -27,6 +41,27 @@
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
+  "iphone-13-pro-max-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 13 Pro Max Sierra Blue 128g.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_Pro_Max_Sierra_Blue_128g.jpg",
+    "author": "茅野ふたば",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-pro-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "Back of the iPhone 13 Pro.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_of_the_iPhone_13_Pro.jpg",
+    "author": "Hajoon0102",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-used": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 13 White 256g.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_White_256g.jpg",
+    "author": "茅野ふたば",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "iphone-14": {
     "title": "IPhone 14 - 3.jpg",
     "author": "KKPCW（Kyu3）",
@@ -34,11 +69,32 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
+  "iphone-14-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 14 Product Red.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_Product_Red.jpg",
+    "author": "Hajoon0102",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "iphone-14-pro-max": {
     "title": "Back of the iPhone 14 Pro Max.jpg",
     "author": "Hajoon0102",
     "source": "https://commons.wikimedia.org/wiki/File:Back_of_the_iPhone_14_Pro_Max.jpg",
     "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-pro-max-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "Deep Purple iPhone 14 Pro Max front photo.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Deep_Purple_iPhone_14_Pro_Max_front_photo.jpg",
+    "author": "Nishino Asuka",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-pro-used": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 14 Pro Deep Purple 256g.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_Pro_Deep_Purple_256g.jpg",
+    "author": "茅野ふたば",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-15-pro": {
@@ -55,6 +111,27 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
+  "iphone-15-pro-max-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 15 Pro Max 2024.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_Pro_Max_2024.jpg",
+    "author": "Captainmorlypogi1959",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-pro-new": {
+    "license": "CC BY-SA 2.0",
+    "title": "IPhone (54238412732).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_(54238412732).jpg",
+    "author": "メイド理世",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "iphone-15-used": {
+    "license": "CC BY-SA 4.0",
+    "title": "Apple iPhone 15 Pink - back view (November 1, 2024).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_iPhone_15_Pink_-_back_view_(November_1,_2024).jpg",
+    "author": "メイド理世",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "iphone-16-pro": {
     "title": "Back of iPhone 16 Pro - 1.jpg",
     "author": "Kyu3a",
@@ -69,12 +146,40 @@
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
+  "iphone-16-pro-max-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "Back view of iPhone 16 Pro Max Natural Titanium.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Pro_Max_Natural_Titanium.jpg",
+    "author": "メイド理世",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-pro-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "Back view of iPhone 16 Pro White Titanium.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Pro_White_Titanium.jpg",
+    "author": "メイド理世",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-used": {
+    "license": "CC BY-SA 4.0",
+    "title": "Back view of iPhone 16 Ultramarine.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Ultramarine.jpg",
+    "author": "メイド理世",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
   "iphone-17": {
     "title": "IPhone 17 (Lavender) - Backside.jpg",
     "author": "AzureSaturn",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_(Lavender)_-_Backside.jpg",
     "license": "CC0",
     "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "iphone-17-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 17 unboxing.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_unboxing.jpg",
+    "author": "茅野ふたば",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-17-pro": {
     "title": "IPhone 17 Pro backside (Cosmic Orange) (Oct 1, 2025).jpg",
@@ -89,5 +194,19 @@
     "source": "https://commons.wikimedia.org/wiki/File:Back_side_Cosmic_Orange_iPhone_17_Pro_Max_2026-08-09_Apple_04.jpg",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "iphone-17-pro-max-new": {
+    "license": "CC0",
+    "title": "Cosmic Orange iPhone 17 Pro Max.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cosmic_Orange_iPhone_17_Pro_Max.jpg",
+    "author": "Ahmad Ali Karim",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "iphone-17-pro-new": {
+    "license": "CC BY-SA 4.0",
+    "title": "IPhone 17 Pro (cropped).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_Pro_(cropped).jpg",
+    "author": "茅野ふたば",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   }
 }

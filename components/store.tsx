@@ -22,8 +22,10 @@ const questions=[
 ];
 function FAQ(){return <div>{questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>;}
 function Photo({p,demo,eager=false}:{p:Device;demo:boolean;eager?:boolean}){
- const reference=demo&&Object.hasOwn(photoCredits,p.slug);
- const previewImage=reference?'/catalogue/'+p.slug+'.webp':art[p.slug]?'/devices-'+art[p.slug]+'.jpg':'';
+ const conditionKey=p.slug+(p.condition==='Brand-new'?'-new':'-used');
+ const photoKey=Object.hasOwn(photoCredits,conditionKey)?conditionKey:p.slug;
+ const reference=demo&&Object.hasOwn(photoCredits,photoKey);
+ const previewImage=reference?'/catalogue/'+photoKey+'.webp':art[p.slug]?'/devices-'+art[p.slug]+'.jpg':'';
  const src=p.image||(demo?previewImage:'');
  return src?<Image src={src} width={450} height={450} loading={eager?"eager":"lazy"} unoptimized className={!p.image&&reference?'reference-photo':undefined} alt={p.model+(demo?(reference?' reference photo':' illustration'):'')}/>:<Smartphone size={66} strokeWidth={1}/>;
 }
