@@ -1,13 +1,12 @@
 import {NextResponse as Response} from 'next/server';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes} from 'node:crypto';
 import {z} from 'zod';
 import {auth,currentUser,database} from '@/lib/server';
-import {demoCatalogue,demoMode} from '@/lib/catalog';
 import {accountPassword,credentials,email,parseCheckout,phone,registration,savedAddress} from '@/lib/validation';
 import {paymentConfig,hostedCheckout,trackingHash} from '@/lib/payment';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
 type Props={params:Promise<{action:string}>};
-const actions=new Set(['quote','checkout','demo-quote','demo-checkout','newsletter','resume-payment','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
+const actions=new Set(['quote','checkout','newsletter','resume-payment','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
 const json=Response.json;
 const error=(message:string,status=400)=>json({error:message},{status});
 const selectOrder='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at';
@@ -26,15 +25,6 @@ export async function POST(request:Request,{params}:Props){
   const subject=action==='owner-login'?adminUsername:typeof body?.email==='string'&&body.email.length<255?body.email:undefined;
   if(!await allowRequest(request,action,subject))
    return error('Too many requests. Try again shortly.',429);
-  if(action==='demo-quote'||action==='demo-checkout'){
-    if(!demoMode)return error('Unknown action.',404);
-    const order=parseCheckout(body);
-    const items=order.ids.map(id=>demoCatalogue.find(p=>p.id===id));
-    if(items.some(p=>!p?.available))return error('A device is no longer available.',409);
-    if(order.code)return error('No promotion codes are configured in development.');
-    const subtotal=items.reduce((sum,p)=>sum+(p?.price??0),0);
-    return json(action==='demo-quote'?{subtotal,discount:0,fee:0,total:subtotal}:{simulated:true,total:subtotal,reference:'DEMO-'+randomUUID().slice(0,8).toUpperCase()});
-  }
   const privateOrderAction=['quote','checkout','resume-payment','track'].includes(action);
   const orderUser=privateOrderAction?await currentUser():null;
   if(privateOrderAction&&!orderUser)return error('Please log in or create an iNova Mobile account to complete your purchase.',401);

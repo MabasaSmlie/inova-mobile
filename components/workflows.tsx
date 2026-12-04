@@ -43,53 +43,44 @@ function CheckoutProgress({step}:{step:number}){
 const address:Fields=[['street','Street address','text'],['unit','Complex or apartment (optional)','text'],['suburb','Suburb','text'],['city','City','text'],['province','Province','text'],['postal','Postal code','text'],['delivery_instructions','Delivery instructions (optional)','text']];
 const addressBookFields:Fields=[['recipient_name','Recipient name','text'],['recipient_phone','Contact number','tel'],...address];
 const contact:Fields=[['name','Full name','text'],['email','Email address','email'],['phone','Phone number','tel']];
-export function Checkout({ids,subtotal,settings,demo,clear}:{ids:string[];subtotal:number;settings:{delivery_fee?:number|null;collection_address?:string};demo:boolean;clear:()=>void}){
+export function Checkout({ids,subtotal,settings}:{ids:string[];subtotal:number;settings:{delivery_fee?:number|null;collection_address?:string}}){
  const [addressOptions,setAddressOptions]=useState<SavedAddress[]>([]);
  const [selectedAddress,setSelectedAddress]=useState('');
  useEffect(()=>{
-  if(demo)return;
   let active=true;
   request('account').then(result=>{if(active)setAddressOptions(result.addresses);}).catch(()=>{});
   return ()=>{active=false;};
- },[demo]);
+ },[]);
  const savedAddress=addressOptions.find(item=>item.address_id===selectedAddress);
- const [method,setMethod]=useState(demo||settings.collection_address?'collection':'delivery');
+ const [method,setMethod]=useState(settings.collection_address?'collection':'delivery');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
- const [pending,setPending]=useState<{reference:string;total:number;token?:string}|null>(null);
+ const [pending,setPending]=useState<{reference:string;total:number;token:string}|null>(null);
  const [quote,setQuote]=useState<{subtotal:number;discount:number;fee:number;total:number}|null>(null);
- const router=useRouter();
- const available=demo||(method==='delivery'?settings.delivery_fee!=null:!!settings.collection_address);
+ const available=method==='delivery'?settings.delivery_fee!=null:!!settings.collection_address;
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setBusy(true);setMessage('');
   const submitter=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement;
   const action=submitter?.value==='quote'?'quote':'checkout';
   try{
-   const result=await request(demo?'demo-'+action:action,{...Object.fromEntries(new FormData(e.currentTarget)),ids,method,expected:quote?.total});
+   const result=await request(action,{...Object.fromEntries(new FormData(e.currentTarget)),ids,method,expected:quote?.total});
    if(action==='quote'){setQuote(result);return;}
    setPending({reference:result.reference,total:Number(result.total),token:result.token});
   }catch(error){setMessage((error as Error).message);}finally{setBusy(false);}
  }
  if(pending)return <section className="panel">
-  <h2>{demo?'Demo order placed':'Order placed'}</h2><CheckoutProgress step={4}/>
+  <h2>Order placed</h2><CheckoutProgress step={4}/>
   <p>Order reference <strong>{pending.reference}</strong></p>
   <p>Amount due <strong>{money(pending.total)}</strong></p>
-  <p>{demo?'This payment is a simulation.':'Your order is awaiting payment. Continue to Payfast to pay securely.'}</p>
+  <p>Your order is awaiting payment. Continue to Payfast to choose an available card or online banking payment method.</p>
   <button className="button primary" disabled={busy} onClick={async()=>{
-   if(pending.token){
-    setBusy(true);setMessage('');
-    try{handOff(await request('resume-payment',{token:pending.token}));}
-    catch(error){setMessage((error as Error).message);}finally{setBusy(false);}
-    return;
-   }
-   sessionStorage.setItem('inova-last-order',pending.reference);
-   clear();
-   router.push('/payment-confirmation?demo=1');
-  }}>{demo?'Simulate payment':'Continue to Payfast'}</button>
+   setBusy(true);setMessage('');
+   try{handOff(await request('resume-payment',{token:pending.token}));}
+   catch(error){setMessage((error as Error).message);}finally{setBusy(false);}
+  }}>Continue to Payfast</button>
   {message&&<p role="status">{message} <Link className="text-link" href="/login?next=checkout">Sign in again</Link></p>}
  </section>;
  return <form className="panel" onSubmit={submit} onChange={()=>setQuote(null)}><h2>Delivery and order review</h2><CheckoutProgress step={quote?3:method==='delivery'?2:1}/>
- {demo&&<p className="notice">Development simulation. No money will be collected or order fulfilled. Use test contact information.</p>}
  <div key={selectedAddress}>{contact.map(([name,title,type])=><label key={name}>{title}<input name={name} type={type} defaultValue={name==='name'?savedAddress?.recipient_name??'':name==='phone'?savedAddress?.recipient_phone??'':''} required/></label>)}</div>
  <label>Fulfilment<select value={method} onChange={e=>setMethod(e.target.value)}><option value="collection">Collection</option><option value="delivery">Delivery</option></select></label>
  {method==='delivery'&&<>
@@ -97,11 +88,11 @@ export function Checkout({ids,subtotal,settings,demo,clear}:{ids:string[];subtot
  <div key={selectedAddress}>{address.map(([name,title,type])=><label key={name}>{title}{name==='province'?<select name={name} defaultValue={savedAddress?.province??''} required><option value="">Select province</option>{provinces.map(province=><option key={province}>{province}</option>)}</select>:<input name={name} type={type} defaultValue={savedAddress?.[name as keyof SavedAddress]?.toString()??''} required={!['unit','delivery_instructions'].includes(name)}/>}</label>)}</div>
  </>}
  {method==='collection'&&settings.collection_address&&<p>{settings.collection_address}</p>}
- <label>Discount code<input name="code" maxLength={40}/></label><label>Order notes<textarea name="notes" maxLength={500}/></label>
+ <label>Discount code (optional)<input name="code" maxLength={40} autoComplete="off" placeholder="Store promo code"/></label><label>Order notes<textarea name="notes" maxLength={500}/></label>
  <p>Subtotal {money(quote?.subtotal??subtotal)} · Delivery {money(quote?.fee??(method==='delivery'?settings.delivery_fee??0:0))}{quote?' · Discount '+money(quote.discount):''}</p>
  <p><strong>Total {money(quote?.total??(subtotal+(method==='delivery'?settings.delivery_fee??0:0)))}</strong></p>
  {!available&&<p className="notice">This fulfilment option is unavailable. Choose another option or contact iNova Mobile.</p>}
- <div className="buttons"><button value="quote" className="button outline" disabled={busy||!available}>Review total</button><button value="pay" className="button primary" disabled={busy||!available||!quote}>{demo?'Place demo order':'Place order'}</button></div>{message&&<p role="status" className="form-status">{message}</p>}</form>;
+ <div className="buttons"><button value="quote" className="button outline" disabled={busy||!available}>Review total</button><button value="pay" className="button primary" disabled={busy||!available||!quote}>Place order</button></div>{message&&<p role="status" className="form-status">{message}</p>}</form>;
 }
 const forms:Record<string,{title:string;fields:Fields;label:string}>={
  login:{title:'Sign in',fields:[['email','Email address','email'],['password','Password','password']],label:'Sign in'},
@@ -136,7 +127,6 @@ export function Customer({page,returnToCheckout,returnToPayment}:{page:string;re
  const [savedAddresses,setSavedAddresses]=useState<SavedAddress[]>([]);
  const [status,setStatus]=useState('');
  const [token,setToken]=useState('');
- const [demoRef,setDemoRef]=useState('');
  const [account,setAccount]=useState<{email?:string;full_name?:string;phone_number?:string}|null>(null);
  useEffect(()=>{
   if(page==='account'||page==='orders'){
@@ -148,7 +138,7 @@ export function Customer({page,returnToCheckout,returnToPayment}:{page:string;re
    if(key)request('track',{token:key}).then(result=>{setOrders([result.order]);setToken(key);}).catch(error=>setStatus(error.message));
   }
   if(page==='payment-confirmation'||page==='payment-cancelled'){
-   queueMicrotask(()=>{setDemoRef(sessionStorage.getItem('inova-last-order')??'');setToken(sessionStorage.getItem('inova-tracking')??'');});
+   queueMicrotask(()=>setToken(sessionStorage.getItem('inova-tracking')??''));
   }
  },[page]);
  function refreshAddresses(){
@@ -189,7 +179,7 @@ export function Customer({page,returnToCheckout,returnToPayment}:{page:string;re
  {order.payments?.filter(payment=>['confirmed','refunded'].includes(payment.payment_status)).map(payment=><details key={payment.transaction_reference}><summary>Payment receipt</summary><button className="button outline" onClick={()=>downloadReceipt(order.order_reference,payment)}>Download receipt</button><p>{money(Number(payment.amount))} · {payment.payment_status}<br/>Payfast reference {payment.transaction_reference}<br/>{new Date(payment.paid_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}</p></details>)}
  {order.items?.map(item=><details key={item.item_id}><summary>{item.product_name_snapshot}</summary>{['delivered','collected'].includes(order.fulfilment_status)&&<><FormBox action="review" fields={[['rating','Rating (1 to 5)','number'],['comment','Review','text']]} extra={{item:item.item_id}} label="Submit review"/><FormBox action="return" fields={[['reason','Return reason','text']]} extra={{item:item.item_id}} label="Request a return"/></>}</details>)}</article>)}
  {page.startsWith('payment-')&&<><CheckoutProgress step={5}/><h1>{{'payment-confirmation':'Payment status','payment-cancelled':'Payment cancelled','payment-failed':'Payment unsuccessful'}[page]}</h1>
- <p>{demoRef&&page==='payment-confirmation'?'Development simulation completed. Reference '+demoRef+'. No payment was collected.':page==='payment-confirmation'?'Payfast is verifying your payment. Use your private tracking key to check the latest status.':'You can return to your bag or use your private tracking key to check your order.'}</p>
+ <p>{page==='payment-confirmation'?'Payfast is verifying your payment. Use your private tracking key to check the latest status.':'You can return to your bag or use your private tracking key to check your order.'}</p>
  {token&&<div className="panel"><strong>Private tracking key</strong><p style={{overflowWrap:'anywhere'}}>{token}</p><Link className="text-link" href="/track">Track this order</Link></div>}<Link className="button outline" href="/cart">Back to shopping bag</Link></>}
  </section>;
 }

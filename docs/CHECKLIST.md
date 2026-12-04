@@ -3,7 +3,7 @@
 - [x] Inspect workspace and install local runtime and dependencies.
 - [x] Implement storefront, development catalogue, navigation, search and filters.
 - [x] Implement product pages, comparison, local wishlist and shopping bag.
-- [x] Implement signed-in website checkout and a separate development-only payment simulation.
+- [x] Implement signed-in checkout with Payfast hosted payment. Remove all simulated checkout routes.
 - [x] Provide a development inventory preview and keep stock management in Admin Inventory.
 - [x] Implement Supabase schema, account endpoints and secure guest tracking.
 - [x] Implement administrator views, product and stock changes, uploads, orders, promotions, reviews, refund records and reporting.

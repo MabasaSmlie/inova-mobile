@@ -68,17 +68,14 @@ try{
  await page.getByRole('combobox',{name:'Stock status'}).selectOption('unavailable');
  await page.getByText('Unavailable for sale').waitFor();
  await page.goto(origin+'/cart');
- await page.getByRole('link',{name:'Try demo checkout'}).click();
- await page.getByLabel('Full name').fill('Test Shopper');
- await page.getByLabel('Email address').fill('shopper@example.test');
- await page.getByLabel('Phone number').fill('0700000000');
- await page.getByRole('button',{name:'Review total'}).click();
- await page.getByText('Total R4,499',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Place demo order'}).click();
- await page.getByRole('heading',{name:'Demo order placed'}).waitFor();
- await page.getByText('Order reference').waitFor();
- await page.getByRole('button',{name:'Simulate payment'}).click();
- await page.getByText(/Development simulation completed/).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Try demo checkout'}).count(),0);
+ await page.goto(origin+'/demo-checkout');
+ await page.getByRole('heading',{name:'Sign in'}).waitFor();
+ assert.equal(new URL(page.url()).pathname,'/login');
+ for(const action of ['demo-quote','demo-checkout']){
+  const disabled=await page.request.post(origin+'/api/store/'+action,{data:{}});
+  assert.equal(disabled.status(),404);
+ }
  const forbidden=await page.request.post(origin+'/api/admin/product',{data:{}});
  assert.equal(forbidden.status(),403);
  await page.goto(origin+'/absent-page');
