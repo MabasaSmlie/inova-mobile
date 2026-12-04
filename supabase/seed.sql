@@ -1,9 +1,9 @@
 begin;
 -- Proposed prices. Seeded models start hidden and this script creates no inventory.
 insert into products(model_name,slug,screen_size,processor,camera,release_year,is_featured) values ('iPhone 11','iphone-11','6.1','A13 Bionic','Dual 12 MP',2019,false) on conflict (slug) do nothing;
-insert into product_variants(product_id,storage_capacity,colour,condition,price,sku) select product_id,64,'Black','Pre-owned',2999,'DEV-11-USED' from products where slug='iphone-11' on conflict do nothing;
+insert into product_variants(product_id,storage_capacity,colour,condition,price,sku) select product_id,64,'Black','Pre-owned',2500,'DEV-11-USED' from products where slug='iphone-11' on conflict do nothing;
 insert into products(model_name,slug,screen_size,processor,camera,release_year,is_featured) values ('iPhone 11','iphone-11','6.1','A13 Bionic','Dual 12 MP',2019,false) on conflict (slug) do nothing;
-insert into product_variants(product_id,storage_capacity,colour,condition,price,sku) select product_id,64,'Black','Brand-new',4499,'DEV-11-NEW' from products where slug='iphone-11' on conflict do nothing;
+insert into product_variants(product_id,storage_capacity,colour,condition,price,sku) select product_id,64,'Black','Brand-new',4000,'DEV-11-NEW' from products where slug='iphone-11' on conflict do nothing;
 insert into products(model_name,slug,screen_size,processor,camera,release_year,is_featured) values ('iPhone 12','iphone-12','6.1','A14 Bionic','Dual 12 MP',2020,false) on conflict (slug) do nothing;
 insert into product_variants(product_id,storage_capacity,colour,condition,price,sku) select product_id,64,'Blue','Pre-owned',3499,'DEV-12-USED' from products where slug='iphone-12' on conflict do nothing;
 insert into products(model_name,slug,screen_size,processor,camera,release_year,is_featured) values ('iPhone 12','iphone-12','6.1','A14 Bionic','Dual 12 MP',2020,false) on conflict (slug) do nothing;

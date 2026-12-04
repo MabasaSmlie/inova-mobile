@@ -12,7 +12,7 @@ const nav=[['Home','/'],['Shop All','/shop'],['Brand-New','/brand-new'],['Pre-Ow
 const titles:Record<string,string>={shop:'Shop All iPhones','brand-new':'Brand-New iPhones','pre-owned':'Pre-Owned iPhones',offers:'Special Offers',wishlist:'Your wishlist'};
 const art:Record<string,string>={'iphone-13':'13','iphone-15':'15','iphone-14-pro':'14-pro','iphone-16':'16'};
 type Settings={announcement?:string;delivery_fee?:number|null;collection_address?:string;privacy?:string;terms?:string;returns?:string;warranty?:string};
-type Props={page:string;slug?:string;products:Device[];demo:boolean;connected:boolean;settings:Settings;paymentAvailable?:boolean};
+type Props={page:string;slug?:string;products:Device[];demo:boolean;priceGuide?:boolean;connected:boolean;settings:Settings;paymentAvailable?:boolean};
 const questions=[
  ['What is the difference between brand-new and pre-owned?','A pre-owned device listing shows its available battery health and device condition.'],
  ['Can I collect my order?','Choose collection during checkout when it is available. Your order status shows the collection instructions.'],
@@ -32,7 +32,7 @@ function useLocal<T,>(name:string,initial:T){
  return [value,setValue] as const;
 }
 
-export default function Store({page,slug,products,demo,connected,settings,paymentAvailable}:Props){
+export default function Store({page,slug,products,demo,priceGuide,connected,settings,paymentAvailable}:Props){
  const router=useRouter();
  const query=useSearchParams();
  const [guestCart,setGuestCart]=useLocal<string[]>('inova-cart',[]);
@@ -102,10 +102,10 @@ export default function Store({page,slug,products,demo,connected,settings,paymen
  function cards(items:Device[]){
   return <div className="cards">{items.map(p=><article className="card" key={p.id}>
    <div className="card-media"><span className={'pill '+(p.condition==='Brand-new'?'blue':'')}>{p.condition}</span><button className="icon favourite" aria-label="Toggle wishlist" aria-pressed={saved.includes(p.slug)} onClick={()=>save(p.slug)}><Heart size={18} fill={saved.includes(p.slug)?'currentColor':'none'}/></button>
-   <Link aria-label={'View '+p.model} href={'/product/'+p.slug+'?device='+p.id}><Photo p={p} demo={demo}/></Link></div>
+   <Link aria-label={'View '+p.model} href={'/product/'+p.slug+'?device='+p.id}><Photo p={p} demo={demo||Boolean(priceGuide)}/></Link></div>
    <div className="card-info"><Link className="product-title" href={'/product/'+p.slug+'?device='+p.id}>{p.model}</Link><p>{p.storage}GB · {p.colour}{p.battery!==undefined?' · '+p.battery+'% battery':''}</p>
-   <div className="card-price"><strong>{money(p.price)}</strong>{p.original&&<del>{money(p.original)}</del>}<small>{demo?'Preview stock':p.available?'In stock':'Sold out'}</small></div>
-   <button className="button primary full" disabled={!p.available} onClick={()=>add(p)}><ShoppingBag size={16}/> Add to Bag</button><div className="card-links"><button disabled={!p.available} onClick={()=>add(p,true)}>Buy now</button><a href={whatsapp(p)}>Enquire</a></div></div>
+   <div className="card-price"><strong>{priceGuide?'From ':''}{money(p.price)}</strong>{p.original&&<del>{money(p.original)}</del>}<small>{priceGuide?'Check availability':demo?'Preview stock':p.available?'In stock':'Sold out'}</small></div>
+   {priceGuide?<div className="card-links"><a href={whatsapp(p)}>Enquire on WhatsApp</a></div>:<><button className="button primary full" disabled={!p.available} onClick={()=>add(p)}><ShoppingBag size={16}/> Add to Bag</button><div className="card-links"><button disabled={!p.available} onClick={()=>add(p,true)}>Buy now</button><a href={whatsapp(p)}>Enquire</a></div></>}</div>
   </article>)}</div>;
  }
  return <>
@@ -131,18 +131,18 @@ export default function Store({page,slug,products,demo,connected,settings,paymen
     {popular.length>0&&<section className="wrap section"><h2>Popular iPhones</h2>{cards(uniqueModels(popular))}</section>}
     <section className="wrap section split"><div><h2>Frequently asked questions</h2><FAQ/></div><div><h2>Get updates</h2><p>Sign up for stock updates and offers from iNova Mobile.</p><FormBox action="newsletter" fields={[['email','Email address','email']]} label="Subscribe"/></div></section>
    </>}
-   {titles[page]&&<section className="wrap section"><h1>{titles[page]}</h1>{demo&&<p className="notice">Development catalogue. Prices and stock are for preview purposes.</p>}
+   {titles[page]&&<section className="wrap section"><h1>{titles[page]}</h1>{priceGuide&&<p className="notice">Starting prices. Ask us on WhatsApp to confirm availability and the final price.</p>}{demo&&<p className="notice">Development catalogue. Prices and stock are for preview purposes.</p>}
     {page!=='wishlist'&&<div className="filters" id="filters"><label className="search"><Search size={18}/><input aria-label="Search iPhones" placeholder="Search iPhones" value={search} onChange={e=>{setSearch(e.target.value);setLimit(8);}}/></label><div className="filter-row">
      {options('model','Model',products.map(p=>p.model))}{options('storage','Storage (GB)',products.map(p=>String(p.storage)))}{options('colour','Colour',products.map(p=>p.colour))}{options('condition','Condition',['Brand-new','Pre-owned'])}
      <input type="number" min="0" aria-label="Maximum price" placeholder="Max price (R)" value={filter.max||''} onChange={e=>setFilter({...filter,max:e.target.value})}/><input type="number" min="0" max="100" aria-label="Minimum battery health" placeholder="Min battery %" value={filter.battery||''} onChange={e=>setFilter({...filter,battery:e.target.value})}/>{options('sort','Sort by',['Lowest price','Highest price','Newest arrivals',...(products.some(p=>Number(p.verified_sales)>0)?['Most popular']:[])])}
     </div></div>}<p className="muted">{visible.length} {visible.length===1?'device':'devices'}</p>
     {visible.length?cards(visible.slice(0,limit)):<div className="empty">No devices match this view. <Link href="/shop">Browse all iPhones</Link></div>}{visible.length>limit&&<button className="button outline load" onClick={()=>setLimit(limit+8)}>Load more</button>}
    </section>}
-   {page==='product'&&product&&<section className="wrap section"><Link className="text-link" href="/shop">Shop all iPhones</Link><div className="split detail"><button className={'detail-photo '+(zoom?'zoom':'')} aria-label="Toggle image zoom" onClick={()=>setZoom(!zoom)}><Photo p={photo&&product.images?.includes(photo)?{...product,image:photo}:product} demo={demo} eager/></button>
-    <div>{(product.images?.length??0)>1&&<div className="buttons" aria-label="Product images">{product.images?.map((url,index)=><button className="button outline" key={url} onClick={()=>{setPhoto(url);setZoom(false);}}>Image {index+1}</button>)}</div>}<span className="pill blue">{product.condition}</span><h1>{product.model}</h1><p className="large-price">{money(product.price)} {product.original&&<del>{money(product.original)}</del>}</p>{demo&&<p className="notice">Development listing. Images and stock are illustrative.</p>}
+   {page==='product'&&product&&<section className="wrap section"><Link className="text-link" href="/shop">Shop all iPhones</Link><div className="split detail"><button className={'detail-photo '+(zoom?'zoom':'')} aria-label="Toggle image zoom" onClick={()=>setZoom(!zoom)}><Photo p={photo&&product.images?.includes(photo)?{...product,image:photo}:product} demo={demo||Boolean(priceGuide)} eager/></button>
+    <div>{(product.images?.length??0)>1&&<div className="buttons" aria-label="Product images">{product.images?.map((url,index)=><button className="button outline" key={url} onClick={()=>{setPhoto(url);setZoom(false);}}>Image {index+1}</button>)}</div>}<span className="pill blue">{product.condition}</span><h1>{product.model}</h1><p className="large-price">{priceGuide?'From ':''}{money(product.price)} {product.original&&<del>{money(product.original)}</del>}</p>{priceGuide&&<p className="notice">Guide price. Contact us to confirm stock and the final price.</p>}{demo&&<p className="notice">Development listing. Images and stock are illustrative.</p>}
      <label>Device option<select value={product.id} onChange={e=>setVariant(e.target.value)}>{variants.map(p=><option value={p.id} key={p.id}>{p.storage}GB · {p.colour} · {p.condition} · {money(p.price)}</option>)}</select></label>
-     <p>{product.description}</p><dl className="specs">{[['Condition grade',product.grade??'See device details'],['Availability',demo?'Preview stock':product.available?'In stock':'Sold out'],['Display',product.screen+' inches'],['Processor',product.chip],['Camera',product.camera],['Battery health',product.battery===undefined?'See device details':product.battery+'%'],['Warranty',product.warranty?product.warranty+' months':'Ask about this device']].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-     <div className="buttons"><button className="button primary" disabled={!product.available} onClick={()=>add(product,true)}>Buy Now</button><button className="button outline" disabled={!product.available} onClick={()=>add(product)}>Add to Bag</button><button className="button outline" aria-pressed={saved.includes(product.slug)} onClick={()=>save(product.slug)}><Heart size={17}/> Save</button><button className="button outline" aria-pressed={compare.includes(product.id)} onClick={()=>compareDevice(product.id)}><GitCompare size={17}/> Compare</button><a className="text-link" href={whatsapp(product)}>Enquire via WhatsApp</a></div>
+     <p>{product.description}</p><dl className="specs">{[['Condition grade',product.grade??'See device details'],['Availability',priceGuide?'Check availability':demo?'Preview stock':product.available?'In stock':'Sold out'],['Display',product.screen+' inches'],['Processor',product.chip],['Camera',product.camera],['Battery health',product.battery===undefined?'See device details':product.battery+'%'],['Warranty',product.warranty?product.warranty+' months':'Ask about this device']].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+     <div className="buttons">{!priceGuide&&<><button className="button primary" disabled={!product.available} onClick={()=>add(product,true)}>Buy Now</button><button className="button outline" disabled={!product.available} onClick={()=>add(product)}>Add to Bag</button></>}<button className="button outline" aria-pressed={saved.includes(product.slug)} onClick={()=>save(product.slug)}><Heart size={17}/> Save</button><button className="button outline" aria-pressed={compare.includes(product.id)} onClick={()=>compareDevice(product.id)}><GitCompare size={17}/> Compare</button><a className="text-link" href={whatsapp(product)}>Enquire via WhatsApp</a></div>
     </div></div><h2>Verified customer reviews</h2>
     {product.reviews?.length?product.reviews.map((review,index)=><article className="panel" key={index}><strong>{review.rating} / 5</strong><p>{review.comment}</p></article>):<p>No verified reviews have been published.</p>}
     <h2>Related iPhones</h2>{cards(products.filter(p=>p.slug!==product.slug&&p.condition===product.condition).slice(0,4))}</section>}

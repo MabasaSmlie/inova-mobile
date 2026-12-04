@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {demoCatalogue,money,whatsapp} from '../lib/catalog.ts';
+import {priceGuideCatalogue,demoCatalogue,money,whatsapp} from '../lib/catalog.ts';
 import {matchesSignature,parameterString,signature,trackingHash} from '../lib/payment.ts';
 import {parseCheckout} from '../lib/validation.ts';
 
@@ -41,4 +41,10 @@ test('payment signatures reject altered amounts and malformed digests',()=>{
 test('tracking tokens are stored as reproducible SHA-256 digests',()=>{
  assert.match(trackingHash('sample'),/^[a-f0-9]{64}$/);
  assert.notEqual(trackingHash('sample'),trackingHash('other'));
+});
+
+test('public starting prices use the requested iPhone 11 prices without claiming stock',()=>{
+ assert.equal(priceGuideCatalogue.find(device=>device.id==='11-used')?.price,2500);
+ assert.equal(priceGuideCatalogue.find(device=>device.id==='11-new')?.price,4000);
+ assert.ok(priceGuideCatalogue.every(device=>!device.available&&device.battery===undefined));
 });

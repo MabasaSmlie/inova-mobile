@@ -5,7 +5,7 @@ export type Device = {
 };
 
 const models = [
- ['11',2999,4499,2019,64,'Black','6.1','A13 Bionic','Dual 12 MP'],
+ ['11',2500,4000,2019,64,'Black','6.1','A13 Bionic','Dual 12 MP'],
  ['12',3499,5499,2020,64,'Blue','6.1','A14 Bionic','Dual 12 MP'],
  ['13',4499,6499,2021,128,'Midnight','6.1','A15 Bionic','Dual 12 MP'],
  ['13 Pro',5499,7499,2021,128,'Sierra Blue','6.1','A15 Bionic','Triple 12 MP'],
@@ -32,6 +32,7 @@ export const demoCatalogue: Device[] = models.flatMap(([name,used,fresh,year,sto
   featured:(name==='13'&&!index)||(name==='15'&&!!index)||(name==='14 Pro'&&!index)||(name==='16'&&!!index)
  }))
 );
+export const priceGuideCatalogue: Device[] = demoCatalogue.map(device=>({...device,available:false,battery:undefined}));
 export const money = (value:number) => 'R'+value.toLocaleString('en-GB',{maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(value)?0:2});
 export const whatsapp = (device?:Device) => 'https://wa.me/27684947164' + (device ? '?text='+encodeURIComponent(
  'Hello iNova Mobile.\n\nI am interested in purchasing the following iPhone:\n\nModel: '+device.model+'\nStorage: '+device.storage+'GB\nCondition: '+device.condition+'\nColour: '+device.colour+'\nPrice: '+money(device.price)+'\n\nPlease confirm availability.\n\nThank you.'

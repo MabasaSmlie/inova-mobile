@@ -2,7 +2,7 @@ import 'server-only';
 import {createClient} from '@supabase/supabase-js';
 import {createServerClient} from '@supabase/ssr';
 import {cookies} from 'next/headers';
-import {demoCatalogue,demoMode,type Device} from './catalog';
+import {demoCatalogue,demoMode,priceGuideCatalogue,type Device} from './catalog';
 
 export function database(){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -29,7 +29,7 @@ export async function adminUser(){
 export async function getStore(){
  if(demoMode) return {products:demoCatalogue,demo:true,connected:false,settings:{announcement:'',delivery_fee:null,collection_address:''}};
  const db=database();
- if(!db) return {products:[] as Device[],demo:false,connected:false,settings:{}};
+ if(!db) return {products:priceGuideCatalogue,demo:false,priceGuide:true,connected:false,settings:{}};
  const [catalogue,settings]=await Promise.all([db.from('public_catalogue').select('*'),db.from('settings').select('value').eq('key','store').maybeSingle()]);
  if(catalogue.error || settings.error) throw new Error('The catalogue is temporarily unavailable.');
  return {products:(catalogue.data ?? []) as Device[],demo:false,connected:true,settings:settings.data?.value ?? {}};
