@@ -8,7 +8,7 @@ export async function GET(request:Request){
  const next=url.searchParams.get('next');
  if(code&&client){
   const {error}=await client.auth.exchangeCodeForSession(code);
-  if(!error)return NextResponse.redirect(new URL(next==='checkout'?'/checkout':next==='reset-password'?'/reset-password':'/account',site));
+  if(!error)return NextResponse.redirect(new URL(next==='checkout'?'/checkout':next==='pay-order'?'/pay-order':next==='reset-password'?'/reset-password':'/account',site));
  }
- return NextResponse.redirect(new URL(next==='checkout'?'/login?next=checkout':'/login',site));
+ return NextResponse.redirect(new URL(next==='checkout'||next==='pay-order'?'/login?next='+next:'/login',site));
 }

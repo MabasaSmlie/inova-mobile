@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {priceGuideCatalogue,demoCatalogue,money,whatsapp} from '../lib/catalog.ts';
 import {matchesSignature,parameterString,signature,trackingHash} from '../lib/payment.ts';
-import {parseCheckout} from '../lib/validation.ts';
+import {parseCheckout,registration} from '../lib/validation.ts';
 
 const order={ids:['13-used'],name:'Test Buyer',email:'test@example.com',phone:'0712345678',method:'collection'};
 test('catalogue has two condition listings for each requested model',()=>{
@@ -47,4 +47,12 @@ test('public starting prices use the requested iPhone 11 prices without claiming
  assert.equal(priceGuideCatalogue.find(device=>device.id==='11-used')?.price,2500);
  assert.equal(priceGuideCatalogue.find(device=>device.id==='11-new')?.price,4000);
  assert.ok(priceGuideCatalogue.every(device=>!device.available&&device.battery===undefined));
+});
+
+test('registration requires both policies, a valid mobile number, and matching strong passwords',()=>{
+ const input={firstName:'Test',lastName:'Customer',email:'test@example.com',phone:'+27 68 000 0000',password:'ExamplePass123',confirmPassword:'ExamplePass123',terms:'on',privacy:'on'};
+ assert.equal(registration.parse(input).phone,'+27680000000');
+ for(const invalid of [{privacy:undefined},{terms:false},{phone:'021 000 0000'},{password:'short',confirmPassword:'short'},{confirmPassword:'Different1234'}]){
+  assert.equal(registration.safeParse({...input,...invalid}).success,false);
+ }
 });

@@ -16,7 +16,7 @@ const nullableCount=z.preprocess(v=>v===''||v===undefined?null:v,z.coerce.number
 const product=z.object({product_id:z.uuid().optional(),model_name:required,slug:z.string().regex(/^[a-z0-9-]{1,80}$/),description:optional,screen_size:required,processor:required,camera:required,release_year:z.coerce.number().int().min(2007).max(2100),is_featured:bool,is_new_arrival:bool.optional(),is_active:bool});
 const variant=z.object({variant_id:z.uuid().optional(),product_id:z.uuid(),sku:required,storage_capacity:z.coerce.number().int().positive(),colour:required,condition:z.enum(['Brand-new','Pre-owned']),price:amount,discount_price:nullableAmount,warranty_months:nullableCount});
 const stock=z.object({inventory_id:z.uuid().optional(),variant_id:z.uuid(),sku:required,imei_number:required.or(z.literal('')).optional(),serial_number:required.or(z.literal('')).optional(),battery_health:nullableCount,condition_grade:optional.nullable().optional(),purchase_cost:nullableAmount,selling_price_override:nullableAmount,stock_status:z.enum(['available','unavailable'])});
-const promotion=z.object({promotion_id:z.uuid().optional(),promotion_name:required,discount_code:required.transform(v=>v.toUpperCase()),discount_type:z.enum(['percentage','fixed']),discount_value:amount,usage_limit:nullableCount,end_date:z.union([z.literal(''),z.iso.date()]).transform(v=>v?v+'T21:59:59Z':null),is_active:bool});
+const promotion=z.object({promotion_id:z.uuid().optional(),promotion_name:required,discount_code:required.transform(v=>v.toUpperCase()),discount_type:z.enum(['percentage','fixed']),discount_value:amount,usage_limit:nullableCount,is_daily_deal:bool.optional(),end_date:z.union([z.literal(''),z.iso.date()]).transform(v=>v?v+'T21:59:59Z':null),is_active:bool});
 const error=(message:string,status=400)=>Response.json({error:message},{status});
 export async function POST(request:Request,{params}:Props){
  if(isCrossOrigin(request))return error('Request origin rejected.',403);
@@ -66,6 +66,7 @@ export async function POST(request:Request,{params}:Props){
    if(!config)return error('Configure Payfast before creating an assisted order.',503);
    const ids=z.string().trim().transform(v=>v.split(/[,\s]+/)).pipe(z.array(z.uuid()).min(1).max(10)).parse(values.devices);
    const customer=parseCheckout({...values,ids});
+   customer.email=customer.email.toLowerCase();
    const reserve=z.enum(['quote','reserve']).parse(values.mode)==='reserve';
    const token=randomBytes(32).toString('base64url');
    const {data,error:failed}=await db.rpc('checkout_devices',{p_ids:ids,p_customer:customer,p_user:null,p_token:trackingHash(token),
@@ -97,7 +98,7 @@ export async function POST(request:Request,{params}:Props){
    result=await db.rpc('set_promotion_products',{p_promotion:entity,p_products:[...new Set(productIds)]});
   }else if(action==='order'){
    entity=z.uuid().parse(values.order_id);
-   const state=z.enum(['processing','ready_for_collection','shipped','delivered','collected']).parse(values.fulfilment_status);
+   const state=z.enum(['processing','packed','ready_for_collection','shipped','out_for_delivery','delivered','collected']).parse(values.fulfilment_status);
    result=await db.rpc('update_fulfilment',{p_order:entity,p_state:state,p_tracking:optional.parse(values.tracking_number)});
   }else if(action==='review'){
    entity=z.uuid().parse(values.review_id);
@@ -109,7 +110,7 @@ export async function POST(request:Request,{params}:Props){
    entity=z.uuid().parse(values.return_id);
    result=await db.rpc('record_refund',{p_return:entity,p_reference:required.parse(values.provider_reference),p_amount:amount.parse(values.amount)});
   }else if(action==='settings'){
-   const config=z.object({announcement:optional,collection_address:optional,delivery_fee:nullableCount,privacy:optional,terms:optional,returns:optional,warranty:optional}).parse(values);
+   const config=z.object({announcement:optional,banner_title:optional.optional(),banner_text:optional.optional(),collection_address:optional,delivery_fee:nullableCount,privacy:optional,terms:optional,returns:optional,warranty:optional}).parse(values);
    const {data}=await db.from('settings').select('value').eq('key','store').single();
    result=await db.from('settings').upsert({key:'store',value:{...data?.value,...config}});
    entity='store';

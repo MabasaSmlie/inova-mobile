@@ -4,6 +4,9 @@ The migrations create application tables, storage configuration, service-only ac
 
 ```mermaid
 erDiagram
+  profiles ||--o| terms_acceptances : accepts
+  orders ||--o{ order_status_history : records
+  profiles ||--o{ addresses : saves
   products ||--o{ product_variants : has
   product_variants ||--o{ inventory : represents
   products ||--o{ product_images : displays

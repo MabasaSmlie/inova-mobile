@@ -5,7 +5,7 @@ import {demoMode} from '@/lib/catalog';
 import {paymentConfig} from '@/lib/payment';
 import Store from '@/components/store';
 export const dynamic='force-dynamic';
-const pages=['shop','brand-new','pre-owned','offers','compare','wishlist','cart','checkout','payment-confirmation','payment-cancelled','payment-failed','pay-order','track','login','register','forgot-password','reset-password','account','orders','about','contact','faq','privacy','terms','returns','warranty'];
+const pages=['shop','brand-new','pre-owned','offers','daily-deals','new-arrivals','help','compare','wishlist','cart','checkout','payment-confirmation','payment-cancelled','payment-failed','pay-order','track','login','register','forgot-password','reset-password','account','orders','about','contact','faq','privacy','terms','returns','warranty'];
 type Props={params:Promise<{path?:string[]}>};
 export async function generateMetadata({params}:Props):Promise<Metadata>{
  const [page,slug]=(await params).path ?? [];
@@ -17,7 +17,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 export default async function Page({params}:Props){
  const path=(await params).path ?? [];
  const [page='home',slug]=path;
- if(page==='checkout'&&path.length===1&&!await currentUser())redirect('/login?next=checkout');
+ if(page==='checkout'&&path.length===1&&!(await currentUser())?.email_confirmed_at)redirect('/login?next=checkout');
  const demoCheckout=page==='demo-checkout'&&path.length===1&&demoMode;
  if(page==='demo-checkout'&&!demoCheckout)notFound();
  const store=await getStore();

@@ -15,6 +15,7 @@
 - [x] Add delivery address management, verified-sales popularity sorting, and admin-controlled new arrivals.
 - [x] Allow image uploads for specific variants and inventory devices.
 - [x] Add a promotion editor for product-specific eligibility.
+- [x] Require verified accounts for order creation and payment initiation, and add terms acceptance, an address book and order status history.
 - [ ] Add automated low-stock alerts. The admin dashboard already shows low-stock counts.
 - [ ] Connect a GitHub repository and configure hosting.
 - [ ] Complete staging acceptance tests with live-shaped traffic, licensed product photos and test merchant credentials.

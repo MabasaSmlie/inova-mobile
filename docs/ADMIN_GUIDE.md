@@ -10,6 +10,7 @@ where user_id = 'replace-with-the-verified-owner-uuid';
 
 - Add a product, then create its physical storage, colour and condition variants. Inventory records represent individual devices. Use unique SKUs. Set active visibility only after prices and actual stock are approved.
 - In Inventory, use Stock status to view in-stock, unavailable, reserved or sold devices. Open a device to update its availability.
+- To display a Daily Deal, activate a promotion, give it an expiry date and enable **Show in Daily Deals**. Use Website settings to add a promotional banner.
 - Save a promotion, then use **Save eligible products** to restrict its discount code to the listed product IDs. Leave the field blank for a storewide promotion.
 - Manage variant prices and optional discounts from Products. Device-level price overrides are managed from Inventory. Hide a product to archive it from the storefront.
 - Upload a JPEG, PNG or WebP image under 4.5 MB using the product ID. Enter a variant ID or inventory device ID to attach a photo to a specific option or device. Use your own approved product images in production.

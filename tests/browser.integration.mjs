@@ -43,19 +43,23 @@ try{
  await page.getByRole('link',{name:'iPhone 13',exact:true}).waitFor();
  await page.goto(origin+'/cart');
  await page.getByRole('link',{name:'Proceed to checkout'}).click();
- await page.getByText('Sign in or create an account to continue to checkout.').waitFor();
+ await page.getByText('Please log in or create an iNova Mobile account to complete your purchase.').waitFor();
  assert.equal(new URL(page.url()).pathname,'/login');
  assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
  await page.getByRole('link',{name:'Create account',exact:true}).click();
  await page.getByRole('heading',{name:'Create an account'}).waitFor();
+ await page.getByLabel('First name').waitFor();
+ await page.getByLabel('Confirm password').waitFor();
+ assert.equal(await page.locator('input[name=terms]').getAttribute('required'),'');
+ assert.equal(await page.locator('input[name=privacy]').getAttribute('required'),'');
  assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
  const registration=await page.request.post(origin+'/api/store/register',{data:{}});
  assert.equal(registration.status(),503);
  assert.match((await registration.json()).error,/Customer accounts are temporarily unavailable/);
- for(const action of ['quote','checkout']){
+ for(const action of ['quote','checkout','resume-payment','track']){
   const response=await page.request.post(origin+'/api/store/'+action,{data:{}});
   assert.equal(response.status(),401);
-  assert.equal((await response.json()).error,'Sign in before checking out.');
+  assert.equal((await response.json()).error,'Please log in or create an iNova Mobile account to complete your purchase.');
  }
  const admin=await page.goto(origin+'/admin');
  assert.equal(admin.status(),200);
@@ -85,6 +89,8 @@ try{
  await mobile.getByRole('button',{name:'Toggle menu'}).click();
  await mobile.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Pre-Owned',exact:true}).click();
  await mobile.getByRole('heading',{name:'Pre-Owned iPhones',exact:true}).waitFor();
+ await mobile.getByRole('button',{name:'Filters',exact:true}).click();
+ assert.equal(await mobile.getByRole('combobox',{name:'Model',exact:true}).isVisible(),true);
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await mobile.getByRole('button',{name:'Toggle colour theme'}).click();
  assert.equal(await mobile.locator('html').getAttribute('data-theme'),'dark');

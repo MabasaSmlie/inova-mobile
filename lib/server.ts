@@ -30,7 +30,8 @@ export async function getStore(){
  if(demoMode) return {products:demoCatalogue,demo:true,connected:false,settings:{announcement:'',delivery_fee:null,collection_address:''}};
  const db=database();
  if(!db) return {products:priceGuideCatalogue,demo:false,priceGuide:true,connected:false,settings:{}};
- const [catalogue,settings]=await Promise.all([db.from('public_catalogue').select('*'),db.from('settings').select('value').eq('key','store').maybeSingle()]);
+ const now=new Date().toISOString();
+ const [catalogue,settings,promotions]=await Promise.all([db.from('public_catalogue').select('*'),db.from('settings').select('value').eq('key','store').maybeSingle(),db.from('promotions').select('promotion_name,discount_code,end_date').eq('is_active',true).eq('is_daily_deal',true).lte('start_date',now).gt('end_date',now).order('end_date').limit(10)]);
  if(catalogue.error || settings.error) throw new Error('The catalogue is temporarily unavailable.');
- return {products:(catalogue.data ?? []) as Device[],demo:false,connected:true,settings:settings.data?.value ?? {}};
+ return {products:(catalogue.data ?? []) as Device[],demo:false,connected:true,settings:settings.data?.value ?? {},deals:promotions.data??[]};
 }

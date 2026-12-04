@@ -3,14 +3,15 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {auth,currentUser,database} from '@/lib/server';
 import {demoCatalogue,demoMode} from '@/lib/catalog';
-import {address,credentials,email,parseCheckout,phone} from '@/lib/validation';
+import {accountPassword,credentials,email,parseCheckout,phone,registration,savedAddress} from '@/lib/validation';
 import {paymentConfig,hostedCheckout,trackingHash} from '@/lib/payment';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
 type Props={params:Promise<{action:string}>};
-const actions=new Set(['quote','checkout','demo-quote','demo-checkout','newsletter','resume-payment','track','login','owner-login','register','forgot-password','reset-password','account','profile','address','remove-address','review','return','lists','list-change','logout']);
+const actions=new Set(['quote','checkout','demo-quote','demo-checkout','newsletter','resume-payment','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
 const json=Response.json;
 const error=(message:string,status=400)=>json({error:message},{status});
-const selectOrder='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider';
+const selectOrder='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at';
+const trackingSelect='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at,history:order_status_history(status,occurred_at)';
 export async function POST(request:Request,{params}:Props){
  const {action}=await params;
  if(!actions.has(action))return error('Unknown action.',404);
@@ -34,9 +35,13 @@ export async function POST(request:Request,{params}:Props){
     const subtotal=items.reduce((sum,p)=>sum+(p?.price??0),0);
     return json(action==='demo-quote'?{subtotal,discount:0,fee:0,total:subtotal}:{simulated:true,total:subtotal,reference:'DEMO-'+randomUUID().slice(0,8).toUpperCase()});
   }
+  const privateOrderAction=['quote','checkout','resume-payment','track'].includes(action);
+  const orderUser=privateOrderAction?await currentUser():null;
+  if(privateOrderAction&&!orderUser)return error('Please log in or create an iNova Mobile account to complete your purchase.',401);
+  if(orderUser&&!orderUser.email_confirmed_at)return error('Verify your email address before continuing.',403);
   if(action==='quote'||action==='checkout'){
-   const user=await currentUser();
-   if(!user)return error('Sign in before checking out.',401);
+   const user=orderUser;
+   if(!user?.email_confirmed_at)return error('Verify your email address before continuing.',403);
    const order=parseCheckout(body);
    const config=paymentConfig();
    if(!db||(!config&&action==='checkout'))return error('Online checkout is currently unavailable.',503);
@@ -45,7 +50,7 @@ export async function POST(request:Request,{params}:Props){
    const {data,error:failure}=await db.rpc('checkout_devices',{p_ids:order.ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_reserve:action==='checkout',p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:action==='checkout'?z.number().positive().parse(body.expected):null,p_source:'website'});
    if(failure){const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total'];return error(allowed.includes(failure.message)?failure.message:'Could not create the order. Please try again.',409);}
    if(action==='quote'||!config)return json(data);
-   return json({token,reference:data.reference,total:data.total,...hostedCheckout(config,{reference:data.reference,total:Number(data.total),name:order.name,email:order.email})});
+   return json({token,reference:data.reference,total:data.total});
   }
   if(!db)return error(['login','register','forgot-password'].includes(action)?'Customer accounts are temporarily unavailable. Please try again later.':'This service is awaiting configuration.',503);
   if(action==='newsletter'){
@@ -54,19 +59,28 @@ export async function POST(request:Request,{params}:Props){
    return failure?error('Subscription could not be saved.',500):json({message:'Subscription saved.'});
   }
   if(action==='resume-payment'){
+   const user=orderUser;
+   if(!user?.email_confirmed_at||!user.email)return error('Sign in with a verified account to pay.',401);
    const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/).parse(body.token);
    const config=paymentConfig();
    if(!config)return error('Online checkout is currently unavailable.',503);
    const provider=config.mode==='sandbox'?'payfast_sandbox':'payfast';
-   const {data:order}=await db.from('orders').select('order_reference,customer_name,customer_email,total_amount')
+   const {data:order}=await db.from('orders').select('order_reference,customer_name,customer_email,total_amount,order_source,user_id')
     .eq('tracking_token_hash',trackingHash(token)).eq('order_status','pending_payment').eq('payment_provider',provider)
-    .eq('order_source','whatsapp').gt('created_at',new Date(Date.now()-30*60*1000).toISOString()).maybeSingle();
-   if(!order)return error('The payment link is unavailable or has expired.',404);
+    .gt('created_at',new Date(Date.now()-30*60*1000).toISOString()).maybeSingle();
+   const ownsOrder=order?.user_id===user.id||(order?.order_source==='whatsapp'&&order.customer_email.toLowerCase()===user.email.toLowerCase());
+   if(!order||!ownsOrder)return error('The payment link is unavailable or has expired.',404);
    return json({token,...hostedCheckout(config,{reference:order.order_reference,total:Number(order.total_amount),name:order.customer_name,email:order.customer_email})});
   }
   if(action==='track'){
+   const user=orderUser;
+   if(!user?.email_confirmed_at)return error('Sign in with a verified account to track orders.',401);
    const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/).parse(body.token);
-   const {data}=await db.from('orders').select(selectOrder).eq('tracking_token_hash',trackingHash(token)).maybeSingle();
+   const tracking=db.from('orders').select(trackingSelect).eq('tracking_token_hash',trackingHash(token));
+   const {data:website}=await tracking.eq('user_id',user.id).maybeSingle();
+   const {data:assisted}=!website&&user.email?await db.from('orders').select(trackingSelect).eq('tracking_token_hash',trackingHash(token))
+    .eq('order_source','whatsapp').eq('customer_email',user.email.toLowerCase()).maybeSingle():{data:null};
+   const data=website??assisted;
    if(!data)return error('Order not found.',404);
    const {data:store}=data.delivery_method==='collection'&&data.fulfilment_status==='ready_for_collection'&&data.payment_provider==='payfast'
     ?await db.from('settings').select('value').eq('key','store').single():{data:null};
@@ -93,11 +107,12 @@ export async function POST(request:Request,{params}:Props){
    return failure?error('Invalid email, password or unverified account.',401):json({message:'Signed in.'});
   }
   if(action==='register'){
-   const account=credentials.parse(body);
-   const name=z.string().trim().min(1).max(120).parse(body.name);
+   const input=registration.safeParse(body);
+   if(!input.success)return error(input.error.issues[0]?.message??'Check your registration details.');
+   const account=input.data;
    const callback=new URL('/auth/callback',origin);
-   if(body.next==='checkout')callback.searchParams.set('next','checkout');
-   const {data,error:failure}=await client.auth.signUp({...account,options:{data:{full_name:name},emailRedirectTo:callback.href}});
+   if(body.next==='checkout'||body.next==='pay-order')callback.searchParams.set('next',body.next);
+   const {data,error:failure}=await client.auth.signUp({email:account.email,password:account.password,options:{data:{full_name:account.firstName+' '+account.lastName,phone_number:account.phone,store_terms:true,store_privacy:true},emailRedirectTo:callback.href}});
    if(failure)return error('Registration is temporarily unavailable.');
    if(data.session)return json({message:'Account created.',signedIn:'yes'});
    return json({message:'Check your email to verify your account.'});
@@ -123,17 +138,35 @@ export async function POST(request:Request,{params}:Props){
    await client.auth.signOut();return json({message:'Signed out.'});
   }
   if(action==='reset-password'){
-   const {error:failure}=await client.auth.updateUser({password:z.string().min(8).max(128).parse(body.password)});
+   const {error:failure}=await client.auth.updateUser({password:accountPassword.parse(body.password)});
    return failure?error('Could not update password.'):json({message:'Password updated.'});
   }
+  if(action==='marketing-preference'){
+   if(!user.email_confirmed_at||!user.email)return error('Verify your email address first.',403);
+   const subscribed=z.boolean().parse(body.subscribed);
+   const emailAddress=user.email.toLowerCase();
+   const subscriptions=db.from('newsletter_subscriptions');
+   const result=subscribed?await subscriptions.upsert({email:emailAddress},{onConflict:'email',ignoreDuplicates:true}):await subscriptions.delete().eq('email',emailAddress);
+   return result.error?error('Could not save your preference.',503):json({message:'Preference saved.',subscribed});
+  }
   if(action==='account'){
-   const [profile,orders,addresses]=await Promise.all([db.from('profiles').select('full_name,email,phone_number').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,unit_price),payments(transaction_reference,amount,paid_at,payment_status)').eq('user_id',user.id).order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal').eq('user_id',user.id).order('address_id')]);
-   if(profile.error||orders.error||addresses.error)return error('Account information is temporarily unavailable.',503);
-   return json({profile:profile.data,orders:orders.data,addresses:addresses.data});
+   const [profile,orders,addresses,notifications,reviews,returns,marketing]=await Promise.all([db.from('profiles').select('full_name,email,phone_number').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,unit_price),payments(transaction_reference,amount,paid_at,payment_status),history:order_status_history(status,occurred_at)').eq('user_id',user.id).order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal,recipient_name,recipient_phone,unit,delivery_instructions,is_default').eq('user_id',user.id).order('address_id'),
+    db.from('notifications').select('notification_id,title,message,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
+    db.from('reviews').select('review_id,rating,comment,moderation_status,products(model_name)').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
+    db.from('returns').select('return_id,reason,return_status,refund_amount,orders!inner(order_reference,user_id)').eq('orders.user_id',user.id).order('created_at',{ascending:false}).limit(25),
+    user.email?db.from('newsletter_subscriptions').select('email').eq('email',user.email.toLowerCase()).maybeSingle():Promise.resolve({data:null,error:null})
+   ]);
+   if([profile,orders,addresses,notifications,reviews,returns,marketing].some(result=>result.error))return error('Account information is temporarily unavailable.',503);
+   return json({profile:profile.data,orders:orders.data,addresses:addresses.data,notifications:notifications.data,reviews:reviews.data,returns:returns.data,marketing:Boolean(marketing.data)});
   }
   if(action==='profile'){
    const {error:failure}=await db.from('profiles').update({full_name:z.string().trim().min(1).max(120).parse(body.name),phone_number:phone.parse(body.phone)}).eq('user_id',user.id);
    return failure?error('Could not update profile.'):json({message:'Profile updated.'});
+  }
+  if(action==='default-address'){
+   const {data,error:failure}=await db.rpc('set_default_address',{p_user:user.id,p_address:z.uuid().parse(body.id)});
+   if(failure)return error('Could not set the default address.',503);
+   return data?json({message:'Default address updated.'}):error('Address not found.',404);
   }
   if(action==='address'||action==='remove-address'){
    const id=body.id===undefined&&action==='address'?null:z.uuid().parse(body.id);
@@ -143,7 +176,7 @@ export async function POST(request:Request,{params}:Props){
     if(failure)return error('Could not remove address.',503);
     return data?json({message:'Address removed.'}):error('Address not found.',404);
    }
-   const values=address.parse(body);
+   const values=savedAddress.parse(body);
    const {data,error:failure}=id
     ?await addresses.update(values).eq('address_id',id).eq('user_id',user.id).select('address_id').maybeSingle()
     :await addresses.insert({...values,user_id:user.id}).select('address_id').single();
@@ -151,6 +184,7 @@ export async function POST(request:Request,{params}:Props){
    return data?json({message:'Address saved.'}):error('Address not found.',404);
   }
   if(action==='review'||action==='return'){
+   if(!user.email_confirmed_at)return error('Verify your email address first.',403);
    const item=z.uuid().parse(body.item);
    const {data}=await db.from('order_items').select('item_id,order_id,product_id,orders!inner(user_id,order_status,fulfilment_status)').eq('item_id',item).eq('orders.user_id',user.id).eq('orders.order_status','payment_confirmed').in('orders.fulfilment_status',['delivered','collected']).maybeSingle();
    if(!data)return error('This item is not eligible.',403);

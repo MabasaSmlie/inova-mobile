@@ -13,11 +13,11 @@ try{
  create role authenticated;
  create role service_role;
  create schema auth;
- create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb);
+ create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb,email_confirmed_at timestamptz);
  create schema storage;
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
  `);
- for(const name of ['migrations/001_store.sql','migrations/002_admin.sql','migrations/003_rate_limits.sql','migrations/004_email.sql','migrations/005_customer_lists.sql','migrations/006_catalogue_signals.sql','migrations/007_promotion_products.sql','seed.sql']){
+ for(const name of ['migrations/001_store.sql','migrations/002_admin.sql','migrations/003_rate_limits.sql','migrations/004_email.sql','migrations/005_customer_lists.sql','migrations/006_catalogue_signals.sql','migrations/007_promotion_products.sql','migrations/008_verified_checkout.sql','migrations/009_address_book.sql','migrations/010_order_history.sql','migrations/011_daily_deals.sql','seed.sql']){
   await db.exec(await readFile('supabase/'+name,'utf8'));
  }
  await db.exec(`
@@ -41,15 +41,17 @@ try{
  await assert.rejects(query('select imei_number from inventory'),/permission denied/);
  await assert.rejects(query('select tracking_token_hash from orders'),/permission denied/);
  await db.exec('reset role');
- const [owner,other]=await query("insert into auth.users values(gen_random_uuid(),'owner@example.com','{}'),(gen_random_uuid(),'other@example.com','{}') returning id");
+ const [owner,other,unverified]=await query("insert into auth.users values(gen_random_uuid(),'owner@example.com','{}',now()),(gen_random_uuid(),'other@example.com','{}',now()),(gen_random_uuid(),'unverified@example.com','{}',null) returning id");
  await query('select merge_customer_lists($1,$2,$3)',[owner.id,[device.inventory_id],['iphone-13']]);
  assert.deepEqual((await query('select merge_customer_lists($1,$2,$3) lists',[other.id,[],[]]))[0].lists,{cart:[],saved:[]});
  assert.deepEqual((await query('select merge_customer_lists($1,$2,$3) lists',[owner.id,[],[]]))[0].lists,{cart:[device.inventory_id],saved:['iphone-13']});
  await query("select change_customer_list($1,'wishlist','iphone-13',false)",[owner.id]);
  assert.deepEqual((await query('select merge_customer_lists($1,$2,$3) lists',[owner.id,[],[]]))[0].lists.saved,[]);
  const customer={method:'collection',name:'Fixture',email:'fixture@example.com',phone:'0700000000',code:'TEST'};
- const checkout=(id,details,token,reserve,expected=null)=>
-  query('select checkout_devices($1,$2,$3,$4,$5,$6,$7,$8) result',[[id],details,null,token,reserve,'payfast',expected,'website']).then(([row])=>row.result);
+ const checkout=(id,details,token,reserve,expected=null,userId=owner.id)=>
+  query('select checkout_devices($1,$2,$3,$4,$5,$6,$7,$8) result',[[id],details,userId,token,reserve,'payfast',expected,'website']).then(([row])=>row.result);
+ await assert.rejects(checkout(device.inventory_id,customer,'no-account',false,null,null),/Verified customer account required/);
+ await assert.rejects(checkout(device.inventory_id,customer,'unverified',true,4399,unverified.id),/Verified customer account required/);
  const quoted=await checkout(device.inventory_id,customer,'quote',false);
  assert.equal(quoted.total,4399);
  await assert.rejects(checkout(device.inventory_id,customer,'wrong-price',true,0.01),/Review the updated order total/);
@@ -68,6 +70,7 @@ try{
  await assert.rejects(notify(first.order_reference,'101','4399.00','COMPLETE','payfast_sandbox'),/Payment mismatch/);
  await notify(first.order_reference,'101','4399.00');
  await notify(first.order_reference,'101','4399.00');
+ assert.deepEqual((await query("select status from order_status_history order by history_id")).map(row=>row.status),['placed','pending_payment','payment_confirmed']);
  assert.equal((await query('select count(*)::int n from payments'))[0].n,1);
  assert.equal((await query("select max(verified_sales)::int sales from public_catalogue where slug='iphone-13'"))[0].sales,1);
  assert.equal((await query("select count(*)::int n from email_outbox where event_type='payment_payment_confirmed'"))[0].n,1);

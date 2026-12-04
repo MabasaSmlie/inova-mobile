@@ -13,7 +13,7 @@ const selections:Record<string,string>={
  inventory:'inventory_id,variant_id,sku,stock_status,battery_health,condition_grade,selling_price_override,reserved_until',
  orders:'order_id,order_reference,order_source,payment_provider,order_status,fulfilment_status,total_amount,delivery_method,tracking_number,created_at',
  payments:'payment_id,payment_provider,transaction_reference,payment_status,amount,paid_at',
- promotions:'promotion_id,promotion_name,discount_code,discount_type,discount_value,usage_limit,is_active,end_date',
+ promotions:'promotion_id,promotion_name,discount_code,discount_type,discount_value,usage_limit,is_active,is_daily_deal,end_date',
  reviews:'review_id,rating,comment,moderation_status',returns:'return_id,reason,return_status,created_at',
  customers:'user_id,email,full_name,phone_number,created_at',notifications:'notification_id,title,message,created_at',
  audit_logs:'action,entity_type,entity_id,created_at'
