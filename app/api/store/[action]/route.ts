@@ -47,7 +47,7 @@ export async function POST(request:Request,{params}:Props){
    if(action==='quote'||!config)return json(data);
    return json({token,reference:data.reference,total:data.total,...hostedCheckout(config,{reference:data.reference,total:Number(data.total),name:order.name,email:order.email})});
   }
-  if(!db)return error('This service is awaiting configuration.',503);
+  if(!db)return error(['login','register','forgot-password'].includes(action)?'Customer accounts are temporarily unavailable. Please try again later.':'This service is awaiting configuration.',503);
   if(action==='newsletter'){
    const parsed=email.parse(body.email).toLowerCase();
    const {error:failure}=await db.from('newsletter_subscriptions').upsert({email:parsed},{onConflict:'email',ignoreDuplicates:true});
@@ -73,8 +73,8 @@ export async function POST(request:Request,{params}:Props){
    return json({order:{...data,collection_address:store?.value?.collection_address}});
   }
   const client=await auth();
-  if(!client)return error('Account access is awaiting configuration.',503);
-  const origin=process.env.NEXT_PUBLIC_SITE_URL||'http://localhost:3000';
+  if(!client)return error('Customer accounts are temporarily unavailable. Please try again later.',503);
+  const origin=process.env.NEXT_PUBLIC_SITE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:3000';
   if(action==='owner-login'){
    const adminEmail=process.env.INOVA_ADMIN_EMAIL;
    if(!adminEmail)return error('Administrator sign-in is awaiting configuration.',503);
@@ -95,8 +95,12 @@ export async function POST(request:Request,{params}:Props){
   if(action==='register'){
    const account=credentials.parse(body);
    const name=z.string().trim().min(1).max(120).parse(body.name);
-   const {error:failure}=await client.auth.signUp({...account,options:{data:{full_name:name},emailRedirectTo:new URL('/auth/callback',origin).href}});
-   return failure?error('Registration is temporarily unavailable.'):json({message:'Check your email to verify your account.'});
+   const callback=new URL('/auth/callback',origin);
+   if(body.next==='checkout')callback.searchParams.set('next','checkout');
+   const {data,error:failure}=await client.auth.signUp({...account,options:{data:{full_name:name},emailRedirectTo:callback.href}});
+   if(failure)return error('Registration is temporarily unavailable.');
+   if(data.session)return json({message:'Account created.',signedIn:'yes'});
+   return json({message:'Check your email to verify your account.'});
   }
   if(action==='forgot-password'){
    const {error:failure}=await client.auth.resetPasswordForEmail(email.parse(body.email),{redirectTo:new URL('/auth/callback?next=reset-password',origin).href});

@@ -43,9 +43,15 @@ try{
  await page.getByRole('link',{name:'iPhone 13',exact:true}).waitFor();
  await page.goto(origin+'/cart');
  await page.getByRole('link',{name:'Proceed to checkout'}).click();
- await page.getByText('Sign in to continue to checkout.').waitFor();
+ await page.getByText('Sign in or create an account to continue to checkout.').waitFor();
  assert.equal(new URL(page.url()).pathname,'/login');
  assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
+ await page.getByRole('link',{name:'Create account',exact:true}).click();
+ await page.getByRole('heading',{name:'Create an account'}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
+ const registration=await page.request.post(origin+'/api/store/register',{data:{}});
+ assert.equal(registration.status(),503);
+ assert.match((await registration.json()).error,/Customer accounts are temporarily unavailable/);
  for(const action of ['quote','checkout']){
   const response=await page.request.post(origin+'/api/store/'+action,{data:{}});
   assert.equal(response.status(),401);
