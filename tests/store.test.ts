@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {demoCatalogue,money,whatsapp} from '../lib/catalog.ts';
+import {matchesSignature,parameterString,signature,trackingHash} from '../lib/payment.ts';
+import {parseCheckout} from '../lib/validation.ts';
+
+const order={ids:['13-used'],name:'Test Buyer',email:'test@example.com',phone:'0712345678',method:'collection'};
+test('catalogue has two condition listings for each requested model',()=>{
+ assert.equal(demoCatalogue.length,34);
+ assert.equal(new Set(demoCatalogue.map(d=>d.id)).size,34);
+ assert.equal(new Set(demoCatalogue.map(d=>d.model)).size,17);
+});
+test('iPhone 13 pre-owned starts at R4,499 with the correct WhatsApp message',()=>{
+ const device=demoCatalogue.find(d=>d.id==='13-used')!;
+ assert.equal(device.storage,128);
+ assert.equal(money(device.price),'R4,499');
+ const url=new URL(whatsapp(device));
+ assert.equal(url.pathname,'/27684947164');
+ assert.match(url.searchParams.get('text')??'',/iPhone 13[\s\S]*128GB[\s\S]*Midnight[\s\S]*R4,499/);
+});
+test('guest collection accepts an order without address fields',()=>assert.equal(parseCheckout(order).address,null));
+test('delivery requires an address and four-digit postal code',()=>{
+ assert.throws(()=>parseCheckout({...order,method:'delivery'}));
+ const address={street:'Test street',suburb:'Test suburb',city:'Cape Town',province:'Western Cape',postal:'0800'};
+ assert.deepEqual(parseCheckout({...order,method:'delivery',...address}).address,address);
+});
+test('an individual device may appear only once and submitted prices are discarded',()=>{
+ assert.throws(()=>parseCheckout({...order,ids:['13-used','13-used']}));
+ assert.equal('total' in parseCheckout({...order,total:0.01}),false);
+});
+test('Payfast encoding preserves documented field order and uses plus for spaces',()=>{
+ assert.equal(parameterString([['name_first',' Test Buyer '],['item_name','iNova ~ !'],['extra','']]),'name_first=Test+Buyer&item_name=iNova+%7E+%21');
+});
+test('payment signatures reject altered amounts and malformed digests',()=>{
+ const fields=[['merchant_id','10000100'],['amount','4499.00']] as const;
+ const signed=signature(fields,'sandbox');
+ assert.equal(matchesSignature(signed,signature(fields,'sandbox')),true);
+ assert.equal(matchesSignature(signed,signature([fields[0],['amount','44.99']],'sandbox')),false);
+ assert.equal(matchesSignature('invalid',signed),false);
+});
+test('tracking tokens are stored as reproducible SHA-256 digests',()=>{
+ assert.match(trackingHash('sample'),/^[a-f0-9]{64}$/);
+ assert.notEqual(trackingHash('sample'),trackingHash('other'));
+});

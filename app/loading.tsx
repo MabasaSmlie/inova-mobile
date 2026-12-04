@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="wrap section" aria-busy="true"><p role="status">Loading iNova Mobile…</p><div className="cards">{[1,2,3,4].map(id=><div className="card-media animate-pulse" key={id}/>)}</div></main>;}

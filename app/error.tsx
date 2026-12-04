@@ -1,0 +1,2 @@
+'use client';
+export default function ErrorPage({reset}:{reset:()=>void}){return <main className="wrap section"><h1>Something went wrong</h1><p>The store could not load this page.</p><button className="button primary" onClick={reset}>Try again</button></main>;}
