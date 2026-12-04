@@ -32,7 +32,7 @@ export async function POST(request:Request,{params}:Props){
     if(items.some(p=>!p?.available))return error('A device is no longer available.',409);
     if(order.code)return error('No promotion codes are configured in development.');
     const subtotal=items.reduce((sum,p)=>sum+(p?.price??0),0);
-    return json(action==='demo-quote'?{subtotal,discount:0,fee:0,total:subtotal}:{simulated:true,reference:'DEMO-'+randomUUID().slice(0,8).toUpperCase()});
+    return json(action==='demo-quote'?{subtotal,discount:0,fee:0,total:subtotal}:{simulated:true,total:subtotal,reference:'DEMO-'+randomUUID().slice(0,8).toUpperCase()});
   }
   if(action==='quote'||action==='checkout'){
    const user=await currentUser();
@@ -45,7 +45,7 @@ export async function POST(request:Request,{params}:Props){
    const {data,error:failure}=await db.rpc('checkout_devices',{p_ids:order.ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_reserve:action==='checkout',p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:action==='checkout'?z.number().positive().parse(body.expected):null,p_source:'website'});
    if(failure){const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total'];return error(allowed.includes(failure.message)?failure.message:'Could not create the order. Please try again.',409);}
    if(action==='quote'||!config)return json(data);
-   return json({token,...hostedCheckout(config,{reference:data.reference,total:Number(data.total),name:order.name,email:order.email})});
+   return json({token,reference:data.reference,total:data.total,...hostedCheckout(config,{reference:data.reference,total:Number(data.total),name:order.name,email:order.email})});
   }
   if(!db)return error('This service is awaiting configuration.',503);
   if(action==='newsletter'){

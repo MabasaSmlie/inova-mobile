@@ -24,7 +24,8 @@ export function FormBox({action,fields,label,onDone,extra={},values={}}:{action:
 export function AdminLogin(){
  return <FormBox action="owner-login" fields={[[ 'username','Username','text'],['password','Password','password']]} label="Sign in" onDone={()=>window.location.reload()}/>;
 }
-function handOff(result:{token:string;endpoint:string;fields:Record<string,string>}){
+type PaymentHandoff={token:string;endpoint:string;fields:Record<string,string>};
+function handOff(result:PaymentHandoff){
  sessionStorage.setItem('inova-tracking',result.token);
  const form=document.createElement('form');
  form.method='POST';form.action=result.endpoint;
@@ -40,6 +41,7 @@ export function Checkout({ids,subtotal,settings,demo,clear}:{ids:string[];subtot
  const [method,setMethod]=useState(demo||settings.collection_address?'collection':'delivery');
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('');
+ const [pending,setPending]=useState<{reference:string;total:number;payment?:PaymentHandoff}|null>(null);
  const [quote,setQuote]=useState<{subtotal:number;discount:number;fee:number;total:number}|null>(null);
  const router=useRouter();
  const available=demo||(method==='delivery'?settings.delivery_fee!=null:!!settings.collection_address);
@@ -50,10 +52,21 @@ export function Checkout({ids,subtotal,settings,demo,clear}:{ids:string[];subtot
   try{
    const result=await request(demo?'demo-'+action:action,{...Object.fromEntries(new FormData(e.currentTarget)),ids,method,expected:quote?.total});
    if(action==='quote'){setQuote(result);return;}
-   if(result.simulated){sessionStorage.setItem('inova-last-order',result.reference);clear();router.push('/payment-confirmation?demo=1');return;}
-   handOff(result);
+   setPending({reference:result.reference,total:Number(result.total),payment:result.simulated?undefined:result});
   }catch(error){setMessage((error as Error).message);}finally{setBusy(false);}
  }
+ if(pending)return <section className="panel">
+  <h2>{demo?'Demo order placed':'Order placed'}</h2>
+  <p>Order reference <strong>{pending.reference}</strong></p>
+  <p>Amount due <strong>{money(pending.total)}</strong></p>
+  <p>{demo?'This payment is a simulation.':'Your order is awaiting payment. Continue to Payfast to pay securely.'}</p>
+  <button className="button primary" onClick={()=>{
+   if(pending.payment){handOff(pending.payment);return;}
+   sessionStorage.setItem('inova-last-order',pending.reference);
+   clear();
+   router.push('/payment-confirmation?demo=1');
+  }}>{demo?'Simulate payment':'Continue to Payfast'}</button>
+ </section>;
  return <form className="panel" onSubmit={submit} onChange={()=>setQuote(null)}><h2>Order details</h2>
  {demo&&<p className="notice">Development simulation. No money will be collected or order fulfilled. Use test contact information.</p>}
  {contact.map(([name,title,type])=><label key={name}>{title}<input name={name} type={type} required/></label>)}
@@ -64,7 +77,7 @@ export function Checkout({ids,subtotal,settings,demo,clear}:{ids:string[];subtot
  <p>Subtotal {money(quote?.subtotal??subtotal)} · Delivery {money(quote?.fee??(method==='delivery'?settings.delivery_fee??0:0))}{quote?' · Discount '+money(quote.discount):''}</p>
  <p><strong>Total {money(quote?.total??(subtotal+(method==='delivery'?settings.delivery_fee??0:0)))}</strong></p>
  {!available&&<p className="notice">This fulfilment option is unavailable. Choose another option or contact iNova Mobile.</p>}
- <div className="buttons"><button value="quote" className="button outline" disabled={busy||!available}>Review total</button><button value="pay" className="button primary" disabled={busy||!available||!quote}>{demo?'Simulate payment':'Pay securely with Payfast'}</button></div>{message&&<p role="status" className="form-status">{message}</p>}</form>;
+ <div className="buttons"><button value="quote" className="button outline" disabled={busy||!available}>Review total</button><button value="pay" className="button primary" disabled={busy||!available||!quote}>{demo?'Place demo order':'Place order'}</button></div>{message&&<p role="status" className="form-status">{message}</p>}</form>;
 }
 const forms:Record<string,{title:string;fields:Fields;label:string}>={
  login:{title:'Sign in',fields:[['email','Email address','email'],['password','Password','password']],label:'Sign in'},

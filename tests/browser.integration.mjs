@@ -64,6 +64,9 @@ try{
  await page.getByLabel('Phone number').fill('0700000000');
  await page.getByRole('button',{name:'Review total'}).click();
  await page.getByText('Total R4,499',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Place demo order'}).click();
+ await page.getByRole('heading',{name:'Demo order placed'}).waitFor();
+ await page.getByText('Order reference').waitFor();
  await page.getByRole('button',{name:'Simulate payment'}).click();
  await page.getByText(/Development simulation completed/).waitFor();
  const forbidden=await page.request.post(origin+'/api/admin/product',{data:{}});
