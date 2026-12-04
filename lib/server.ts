@@ -33,5 +33,7 @@ export async function getStore(){
  const now=new Date().toISOString();
  const [catalogue,settings,promotions]=await Promise.all([db.from('public_catalogue').select('*'),db.from('settings').select('value').eq('key','store').maybeSingle(),db.from('promotions').select('promotion_name,discount_code,end_date').eq('is_active',true).eq('is_daily_deal',true).lte('start_date',now).gt('end_date',now).order('end_date').limit(10)]);
  if(catalogue.error || settings.error) throw new Error('The catalogue is temporarily unavailable.');
- return {products:(catalogue.data ?? []) as Device[],demo:false,connected:true,settings:settings.data?.value ?? {},deals:promotions.data??[]};
+ const products=(catalogue.data??[]) as Device[];
+ const priceGuide=products.length===0;
+ return {products:priceGuide?priceGuideCatalogue:products,priceGuide,demo:false,connected:true,settings:settings.data?.value??{},deals:promotions.data??[]};
 }
