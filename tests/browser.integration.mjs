@@ -34,7 +34,7 @@ try{
  await option.selectOption('13-used');
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('button',{name:'Compare',exact:true}).click();
- await page.locator('.detail').getByRole('button',{name:'Add to Bag',exact:true}).click();
+ assert.equal(await page.locator('.detail').getByRole('button',{name:'Add to Bag',exact:true}).isDisabled(),true);
  const enquiry=await page.getByRole('link',{name:'WhatsApp enquiry'}).getAttribute('href');
  assert.match(new URL(enquiry).searchParams.get('text'),/Midnight[\s\S]*R4,499/);
  await page.goto(origin+'/compare');
@@ -42,14 +42,11 @@ try{
  await page.goto(origin+'/wishlist');
  await page.getByRole('link',{name:'iPhone 13',exact:true}).waitFor();
  await page.goto(origin+'/cart');
- await page.getByRole('button',{name:'Proceed to checkout'}).click();
- const cartSignIn=page.getByRole('dialog',{name:'Sign in to checkout'});
- await cartSignIn.waitFor();
- assert.equal(new URL(page.url()).pathname,'/cart');
- await page.keyboard.press('Escape');
- await cartSignIn.waitFor({state:'hidden'});
- await page.getByRole('button',{name:'Proceed to checkout'}).click();
- await cartSignIn.getByRole('link',{name:'Create account',exact:true}).click();
+ await page.getByText('Your bag is empty.').waitFor();
+ await page.goto(origin+'/checkout?review=stock');
+ await page.getByRole('heading',{name:'Sign in'}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
+ await page.getByRole('link',{name:'Create account',exact:true}).click();
  await page.getByRole('heading',{name:'Create an account'}).waitFor();
  await page.getByLabel('First name').waitFor();
  await page.getByLabel('Confirm password').waitFor();

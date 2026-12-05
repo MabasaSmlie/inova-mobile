@@ -1,15 +1,16 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState,type SetStateAction} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
 import {ArrowRight,ChevronRight,Heart,Search,ShoppingBag,Moon,Sun,Menu,X,Smartphone,ShieldCheck,Truck,MessagesSquare,GitCompare,Tags} from 'lucide-react';
 import {motion} from 'framer-motion';
-import {accessoryGuideSlugs,deviceOptions,money,priceGuideCatalogue,shoppingDepartments,whatsapp,type Device} from '@/lib/catalog';
+import {deviceOptions,money,priceGuideCatalogue,shoppingDepartments,whatsapp,type Device} from '@/lib/catalog';
+import {cataloguePhoto} from '@/lib/catalogue-photos';
 import photoCredits from '@/lib/photo-credits.json';
-import {CartCheckoutLink,Checkout,Customer,CustomerSupport,FormBox,request} from './workflows';
+import {Checkout,Customer,CustomerSupport,FormBox,request} from './workflows';
 
-const nav=[['All Products','/shop'],['All iPhones','/iphones'],['Apple Watches','/apple-watches'],['Accessories','/accessories'],['Combo Deals','/combo-deals'],['Daily Deals','/daily-deals'],['Special Offers','/offers'],['New Arrivals','/new-arrivals'],['Track Order','/track'],['Help Centre','/help']];
+const nav=[['All Products','/shop'],['All iPhones','/iphones'],['Apple Watches','/apple-watches'],['PlayStation','/playstation'],['Accessories','/accessories'],['Combo Deals','/combo-deals'],['Daily Deals','/daily-deals'],['Special Offers','/offers'],['New Arrivals','/new-arrivals'],['Track Order','/track'],['Help Centre','/help']];
 const departments=[
  {label:'All iPhones',href:'/shop',icon:Smartphone},
  {label:'Brand-new',href:'/brand-new',icon:ShoppingBag},
@@ -31,12 +32,15 @@ function matchesDepartment(device:Device,page:string){
  if(page==='apple-watches')return type==='watch';
  if(page==='brand-new-watches')return type==='watch'&&device.condition==='Brand-new';
  if(page==='pre-owned-watches')return type==='watch'&&device.condition==='Pre-owned';
+ if(page==='playstation')return Boolean(device.category_slug?.startsWith('playstation-'));
+ if(page==='charging')return ['charging','chargers','charging-cables'].includes(device.category_slug??'');
+ if(page==='pouches-covers')return ['pouches-covers','iphone-covers','iphone-pouches'].includes(device.category_slug??'');
  if(page==='accessories')return type==='accessory';
  return !Object.hasOwn(shoppingDepartments,page)||device.category_slug===page;
 }
 const art:Record<string,string>={'iphone-13':'13','iphone-15':'15','iphone-14-pro':'14-pro','iphone-16':'16'};
 type Settings={announcement?:string;banner_title?:string;banner_text?:string;delivery_fee?:number|null;collection_address?:string;delivery_estimate?:string;collection_estimate?:string;privacy?:string;terms?:string;returns?:string;warranty?:string};
-type Props={page:string;slug?:string;products:Device[];demo:boolean;priceGuide?:boolean;connected:boolean;cartSignedIn?:boolean;paymentAvailable?:boolean;settings:Settings;deals?:{promotion_name:string;discount_code:string;end_date:string}[]};
+type Props={page:string;slug?:string;products:Device[];demo:boolean;priceGuide?:boolean;connected:boolean;signedIn?:boolean;paymentAvailable?:boolean;settings:Settings;deals?:{promotion_name:string;discount_code:string;end_date:string}[]};
 const questions=[
  ['What is the difference between brand-new and pre-owned?','A pre-owned device listing shows its available battery health and device condition.'],
  ['Can I collect my order?','Choose collection during checkout when it is available. Your order status shows the collection instructions.'],
@@ -44,49 +48,59 @@ const questions=[
  ['How do I track my order?','Use the private tracking key supplied at checkout or sign in to view your order history.']
 ];
 function FAQ(){return <div>{questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>;}
-function illustrationPath(p:Device){
- if(p.image)return '';
- if(p.slug==='apple-watch-ultra-2'&&p.condition==='Brand-new')return '/catalogue/apple-watch-ultra-2-new-illustration.webp';
- if(p.colour==='Midnight Green'&&(p.slug==='iphone-11-pro'||p.slug==='iphone-11-pro-max')){
-  return '/catalogue/'+p.slug+(p.condition==='Brand-new'?'-new':'-used')+'-illustration.webp';
- }
- if(accessoryGuideSlugs.has(p.slug))return '/catalogue/'+p.slug+'-illustration.webp';
- return '';
+function photoKind(p:Device){
+ if(p.image)return p.image.endsWith('-illustration.webp')?'illustration':undefined;
+ return cataloguePhoto(p,photoCredits)?.kind;
 }
 function Photo({p,demo,eager=false}:{p:Device;demo:boolean;eager?:boolean}){
- const conditionKey=p.slug+(p.condition==='Brand-new'?'-new':'-used');
- const photoKey=[conditionKey,...(p.condition==='Pre-owned'?[p.slug]:[])].find(key=>Object.hasOwn(photoCredits,key));
- const illustration=illustrationPath(p);
- const reference=!p.image&&!illustration&&Boolean(photoKey);
- const previewImage=reference?'/catalogue/'+photoKey+'.webp':art[p.slug]?'/devices-'+art[p.slug]+'.jpg':'';
- const src=p.image||illustration||(reference||demo?previewImage:'');
- return src?<Image src={src} width={450} height={450} loading={eager?"eager":"lazy"} unoptimized className={reference||illustration?'reference-photo':undefined} alt={p.model+(reference?' reference photo':illustration||!p.image&&demo?' illustration':'')}/>:<Smartphone size={66} strokeWidth={1}/>;
+ const kind=photoKind(p);
+ const src=p.image||cataloguePhoto(p,photoCredits)?.path||(demo&&art[p.slug]?'/devices-'+art[p.slug]+'.jpg':'');
+ return src?<Image src={src} width={450} height={450} loading={eager?'eager':'lazy'} unoptimized
+  className={kind?'reference-photo':undefined} alt={p.model+(kind==='reference'?' reference photo':kind==='illustration'?' illustration':'')}/>:<Smartphone size={66} strokeWidth={1}/>;
 }
 function useLocal<T,>(name:string,initial:T){
  const [value,setValue]=useState(initial);
- const [loaded,setLoaded]=useState(false);
- useEffect(()=>{queueMicrotask(()=>{try{const raw=localStorage.getItem(name);if(raw)setValue(JSON.parse(raw));}catch{}setLoaded(true);});},[name]);
- useEffect(()=>{if(loaded)localStorage.setItem(name,JSON.stringify(value));},[name,value,loaded]);
- return [value,setValue] as const;
+ const current=useRef(initial);
+ const loaded=useRef(false);
+ const read=useCallback(()=>{
+  if(!loaded.current){
+   try{
+    const stored=localStorage.getItem(name);
+    if(stored!==null)current.current=JSON.parse(stored) as T;
+   }catch{ /* Fall back to the in-memory value. */ }
+   loaded.current=true;
+  }
+  return current.current;
+ },[name]);
+ useEffect(()=>{queueMicrotask(()=>setValue(read()));},[read]);
+ const save=useCallback((update:SetStateAction<T>)=>{
+  const previous=read();
+  const next=typeof update==='function'?(update as (value:T)=>T)(previous):update;
+  current.current=next;
+  try{localStorage.setItem(name,JSON.stringify(next));}catch{ /* Keep the in-memory value. */ }
+  setValue(next);
+ },[name,read]);
+ return [value,save] as const;
 }
 
-export default function Store({page,slug,products,demo,priceGuide,connected,cartSignedIn=false,paymentAvailable=false,settings,deals=[]}:Props){
+export default function Store({page,slug,products,demo,priceGuide,connected,signedIn=false,paymentAvailable=false,settings,deals=[]}:Props){
  const query=useSearchParams();
  const [guestCart,setGuestCart]=useLocal<string[]>('inova-cart',[]);
  const [guestSaved,setGuestSaved]=useLocal<string[]>('inova-wishlist-slugs',[]);
  const [accountLists,setAccountLists]=useState<{cart:string[];saved:string[]}|null>(null);
+ const [listSyncFailed,setListSyncFailed]=useState(false);
  const cart=[...new Set([...(accountLists?.cart??[]),...guestCart])];
  const saved=accountLists?.saved??guestSaved;
  useEffect(()=>{
-  if(!connected||priceGuide)return;
+  if(!connected)return;
   let alive=true;
   const read=(name:string):string[]=>{try{const value=JSON.parse(localStorage.getItem(name)??'[]');return Array.isArray(value)?value.filter(item=>typeof item==='string'):[];}catch{return [];}};
   request('lists',{cart:[...new Set(read('inova-cart'))].filter(id=>/^[a-f0-9-]{36}$/.test(id)).slice(0,100),saved:[...new Set(read('inova-wishlist-slugs'))].slice(0,100)}).then(result=>{
    if(!alive)return;
    setAccountLists(result);setGuestCart(items=>items.filter(id=>!result.cart.includes(id)));setGuestSaved([]);
-  }).catch(()=>{});
+  }).catch(()=>{if(alive)setListSyncFailed(true);});
   return ()=>{alive=false;};
- },[connected,priceGuide,setGuestCart,setGuestSaved]);
+ },[connected,setGuestCart,setGuestSaved]);
  const [later,setLater]=useLocal<string[]>('inova-save-for-later',[]);
  const [banner,setBanner]=useState(0);
  const [filtersOpen,setFiltersOpen]=useState(false);
@@ -103,6 +117,8 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
  const [zoom,setZoom]=useState(false);
  const [photo,setPhoto]=useState('');
  const [toast,setToast]=useState('');
+ const [quantity,setQuantity]=useState(1);
+ const adding=useRef(false);
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';},[dark]);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),2500);return()=>clearTimeout(timer);},[toast]);
  async function changeList(list:'cart'|'wishlist',key:string,add:boolean){
@@ -117,35 +133,41 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
   else{setGuestSaved(update);}
   return true;
  }
- const canGroup=(p:Device)=>Boolean(p.variant_id&&(p.product_type==='accessory'||p.product_type==='bundle'));
- const canAdd=(p:Device)=>p.available||Boolean(priceGuide);
- const nextUnit=(p:Device)=>canGroup(p)
-  ?products.find(device=>device.variant_id===p.variant_id&&device.price===p.price&&device.available&&!cart.includes(device.id))
-  :undefined;
- async function add(p:Device){
-  const item=canGroup(p)?nextUnit(p):p;
-  if(!item||!canAdd(item)){setToast('No more units of this product are available.');return;}
-  if(!await changeList('cart',item.id,true))return;
-  setToast(item.model+' added to your bag');
+ const bagGroupKey=(p:Device)=>p.variant_id&&(p.product_type==='accessory'||p.product_type==='bundle'||p.condition==='Brand-new')
+  ?[p.variant_id,p.price,p.warranty,p.grade].join(':'):p.id;
+ const canAdd=(p:Device)=>p.available&&!demo;
+ const availableUnits=(p:Device)=>bagGroupKey(p)!==p.id
+  ?products.filter(device=>bagGroupKey(device)===bagGroupKey(p)&&device.available&&!cart.includes(device.id))
+  :canAdd(p)&&!cart.includes(p.id)?[p]:[];
+ async function add(p:Device,count=1){
+  if(adding.current)return;
+  const units=availableUnits(p).slice(0,count);
+  if(!units.length){setToast('No more units of this product are available.');return;}
+  adding.current=true;
+  try{
+   for(const unit of units){
+    if(!await changeList('cart',unit.id,true))return;
+   }
+   setToast(p.model+' added to your bag');
+  }finally{adding.current=false;}
  }
  function save(slug:string){void changeList('wishlist',slug,!saved.includes(slug));}
  function compareDevice(id:string){if(compare.includes(id))setCompare(compare.filter(x=>x!==id));else if(compare.length<3)setCompare([...compare,id]);else setToast('Choose up to three devices.');}
  const checkoutDevice=page==='checkout'?query.get('device'):null;
- const stockReview=page==='checkout'&&query.get('review')==='stock';
- const purchasable=products.filter(p=>p.available&&(checkoutDevice?p.id===checkoutDevice:cart.includes(p.id)));
- const guideItems=page==='cart'||page==='checkout'
-  ?priceGuideCatalogue.filter(p=>checkoutDevice?p.id===checkoutDevice:cart.includes(p.id))
-  :[];
- const selected=page==='cart'?[...purchasable,...guideItems]:purchasable;
+ const waitingForBag=signedIn&&connected&&!checkoutDevice&&!accountLists;
+ const purchasable=products.filter(p=>canAdd(p)&&(checkoutDevice?p.id===checkoutDevice:cart.includes(p.id)));
+ const selected=page==='cart'?products.filter(p=>cart.includes(p.id)):purchasable;
+ const missingItems=page==='cart'?cart.filter(id=>!products.some(product=>product.id===id)):[];
+ const unavailable=checkoutDevice?purchasable.length===0:cart.length!==purchasable.length;
  const bagGroups=new Map<string,Device[]>();
  for(const item of selected){
-  const key=canGroup(item)?item.variant_id+':'+item.price:item.id;
+  const key=bagGroupKey(item);
   const group=bagGroups.get(key);
   if(group)group.push(item);
   else bagGroups.set(key,[item]);
  }
  const subtotal=selected.reduce((sum,p)=>sum+p.price,0);
- const checkoutSubtotal=guideItems.length?purchasable.reduce((sum,p)=>sum+p.price,0):subtotal;
+ const checkoutSubtotal=purchasable.reduce((sum,p)=>sum+p.price,0);
  const featured=products.filter(p=>p.featured).slice(0,4);
  const newestFirst=(a:Device,b:Device)=>(b.listed_at??'').localeCompare(a.listed_at??'')||b.year-a.year;
  const mostPopularFirst=(a:Device,b:Device)=>(b.verified_sales??0)-(a.verified_sales??0);
@@ -158,6 +180,8 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
  const offer=products.find(p=>p.slug==='iphone-13'&&p.storage===128&&p.condition==='Pre-owned'&&p.price===4499&&p.available);
  const variants=products.filter(p=>p.slug===slug);
  const product=variants.find(p=>p.id===(variant||query.get('device')))||variants[0];
+ const quantityLimit=product?Math.min(10,availableUnits(product).length):0;
+ const selectedQuantity=Math.max(1,Math.min(quantity,quantityLimit));
  const compatibleAccessories=product?uniqueModels(products.filter(device=>device.available&&device.compatibility?.includes(product.model))):[];
  const priceBand=priceBands.find(band=>band.key===query.get('price'));
  const filtered=products.filter(p=>
@@ -183,12 +207,12 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
   return <select key={key} aria-label={label} value={filter[key]||''} onChange={e=>{setFilter({...filter,[key]:e.target.value});setLimit(8);}}><option value="">{label}</option>{[...new Set(choices)].map(value=><option key={value}>{value}</option>)}</select>;
  }
  function cards(items:Device[]){
-  return <div className="cards">{items.map(p=><article className="card" key={p.id}>
+  return <div className="cards">{items.map((p,index)=><article className="card" key={p.id}>
    <div className="card-media"><span className={'pill '+(p.condition==='Brand-new'?'blue':'')}>{p.condition}</span><button className="icon favourite" aria-label="Toggle wishlist" aria-pressed={saved.includes(p.slug)} onClick={()=>save(p.slug)}><Heart size={18} fill={saved.includes(p.slug)?'currentColor':'none'}/></button>
-   <Link aria-label={'View '+p.model} href={'/product/'+p.slug+'?device='+p.id}><Photo p={p} demo={demo||Boolean(priceGuide)}/>{illustrationPath(p)&&<span className="catalogue-illustration">Illustration</span>}</Link></div>
+   <Link aria-label={'View '+p.model} href={'/product/'+p.slug+'?device='+p.id}><Photo p={p} demo={demo||Boolean(priceGuide)} eager={index===0}/>{photoKind(p)&&<span className="catalogue-illustration">{photoKind(p)==='illustration'?'Illustration':'Reference photo'}</span>}</Link></div>
    <div className="card-info"><Link className="product-title" href={'/product/'+p.slug+'?device='+p.id}>{p.model}</Link><p>{[deviceOptions(p),p.battery!==undefined?p.battery+'% battery':null].filter(Boolean).join(' · ')}</p>
-   <div className="card-price"><strong>{priceGuide?'From ':''}{money(p.price)}</strong>{p.original&&<del>{money(p.original)}</del>}<small>{priceGuide?'Check availability':demo?'Preview stock':p.available?'In stock':'Sold out'}</small></div>
-   {p.available&&p.compatibility?.length?<Link className="button outline full" href={'/product/'+p.slug+'?device='+p.id}>Choose compatible device</Link>:
+   <div className="card-price"><strong>{priceGuide?'From ':''}{money(p.price)}</strong>{p.original&&<del>{money(p.original)}</del>}<small>{priceGuide?'Unavailable':demo?'Preview stock':p.available?'In stock':'Sold out'}</small></div>
+   {canAdd(p)&&p.compatibility?.length?<Link className="button outline full" href={'/product/'+p.slug+'?device='+p.id}>Choose compatible device</Link>:
     <button className="button primary full" disabled={!canAdd(p)} onClick={()=>add(p)}><ShoppingBag size={16}/> Add to Bag</button>}</div>
   </article>)}</div>;
  }
@@ -227,7 +251,10 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
      <div><ShieldCheck/><span><strong>Secure checkout</strong><small>Payfast when enabled</small></span></div><div><Truck/><span><strong>Delivery & collection</strong><small>Choose at checkout</small></span></div><div><Smartphone/><span><strong>Device condition</strong><small>See details before you buy</small></span></div><div><MessagesSquare/><span><strong>Customer support</strong><small>Chat with us on WhatsApp</small></span></div>
     </section>
     <section className="wrap section featured"><div className="section-top"><h2>Featured Products</h2><Link href="/shop" className="text-link">View all products <ArrowRight size={16}/></Link></div>{featured.length?cards(featured):<p>No featured devices are listed yet.</p>}</section>
-    <section className="wrap section"><h2>Shop by department</h2><div className="retail-chips">{Object.entries(shoppingDepartments).map(([slug,name])=><Link className="button outline" key={slug} href={'/'+slug}>{name}</Link>)}</div></section>
+    <section className="wrap section"><h2>Shop by department</h2><div className="retail-chips">{[
+     ['brand-new','Brand-new iPhones'],['pre-owned','Pre-owned iPhones'],
+     ...Object.entries(shoppingDepartments)
+    ].map(([slug,name])=><Link className="button outline" key={slug} href={'/'+slug}>{name}</Link>)}</div></section>
     <section className="wrap section" id="models"><h2>Shop by Model</h2><div className="retail-chips">{[...new Set(products.filter(device=>matchesDepartment(device,'iphones')).map(device=>device.model))].map(model=><Link className="button outline" key={model} href={'/iphones?q='+encodeURIComponent(model)}>{model}</Link>)}</div></section>
     <section className="wrap section"><h2>Shop by Price</h2><div className="retail-chips">{priceBands.map(band=><Link className="button outline" key={band.key} href={'/shop?price='+band.key}>{band.label}</Link>)}</div></section>
     {deals.length>0&&<section className="wrap section"><h2>Daily Deals</h2><Link className="text-link" href="/daily-deals">See current deal codes and expiry dates</Link></section>}
@@ -254,14 +281,15 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
     {visible.length?cards(visible.slice(0,limit)):<div className="empty">No devices match this view. <Link href="/shop">Browse all iPhones</Link></div>}{visible.length>limit&&<button className="button outline load" onClick={()=>setLimit(limit+8)}>Load more</button>}</div></div>
    </section>}
    {page==='product'&&product&&<section className="wrap section"><Link className="text-link" href="/shop">Shop all iPhones</Link><div className="split detail"><button className={'detail-photo '+(zoom?'zoom':'')} aria-label="Toggle image zoom" onClick={()=>setZoom(!zoom)}><Photo p={photo&&product.images?.includes(photo)?{...product,image:photo}:product} demo={demo||Boolean(priceGuide)} eager/></button>
-    <div>{(product.images?.length??0)>1&&<div className="buttons" aria-label="Product images">{product.images?.map((url,index)=><button className="button outline" key={url} onClick={()=>{setPhoto(url);setZoom(false);}}>Image {index+1}</button>)}</div>}<span className="pill blue">{product.condition}</span><h1>{product.model}</h1><p className="large-price">{priceGuide?'From ':''}{money(product.price)} {product.original&&<del>{money(product.original)}</del>}</p>{priceGuide&&<p className="notice">Guide price. Photos show the model as a reference. Guide listings are unavailable for purchase until stock is published.</p>}{demo&&<p className="notice">Development listing. Images and stock are illustrative.</p>}
+    <div>{(product.images?.length??0)>1&&<div className="product-gallery" role="group" aria-label="Product images">{[...new Set(product.images)].map((url,index)=><button type="button" key={url} aria-label={"Show product image "+(index+1)} aria-pressed={url===(photo&&product.images?.includes(photo)?photo:product.image)} onClick={()=>{setPhoto(url);setZoom(false);}}><Image src={url} alt="" width={64} height={64} unoptimized/></button>)}</div>}<span className="pill blue">{product.condition}</span><h1>{product.model}</h1><p className="large-price">{priceGuide?'From ':''}{money(product.price)} {product.original&&<del>{money(product.original)}</del>}</p>{priceGuide&&<p className="notice">Reference price. This product is currently unavailable.</p>}{demo&&<p className="notice">Development listing. Images and stock are illustrative.</p>}
      <label>Product option<select value={product.id} onChange={e=>{setVariant(e.target.value);setCompatibility('');}}>{variants.map(p=><option value={p.id} key={p.id}>{[deviceOptions(p),p.condition,money(p.price)].filter(Boolean).join(' · ')}</option>)}</select></label>
-     <p>{product.description}</p><dl className="specs">{[['Condition grade',product.grade??'See device details'],['Availability',priceGuide?'Check availability':demo?'Preview stock':product.available?'In stock':'Sold out'],['Display',product.screen?product.screen+' inches':''],['Processor',product.chip],['Camera',product.camera],['Case size',product.watch_case_size],['Connectivity',product.connectivity],['Material',product.material],['Compatible models',product.compatibility?.join(', ')],...Object.entries(product.specifications??{}),['Battery health',product.battery===undefined?'See device details':product.battery+'%'],['Warranty',product.warranty?product.warranty+' months':'Ask about this device']].filter(([,value])=>Boolean(value)).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+     <p>{product.description}</p><dl className="specs">{[['Condition grade',product.grade??'See device details'],['Availability',priceGuide?'Unavailable':demo?'Preview stock':product.available?'In stock':'Sold out'],['Display',product.screen?product.screen+' inches':''],['Processor',product.chip],['Camera',product.camera],['Case size',product.watch_case_size],['Connectivity',product.connectivity],['Material',product.material],['Compatible models',product.compatibility?.join(', ')],...Object.entries(product.specifications??{}),['Battery health',product.battery===undefined?'See device details':product.battery+'%'],['Warranty',product.warranty?product.warranty+' months':'Ask about this device']].filter(([,value])=>Boolean(value)).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 
      {!!product.bundle_contents?.length&&<section><h3>What’s included</h3><ul>{product.bundle_contents.map(item=><li key={item.name}>{item.quantity} × {item.name}</li>)}</ul></section>}
      {!!product.compatibility?.length&&<label>Your device model<select value={compatibility} onChange={event=>setCompatibility(event.target.value)}><option value="">Choose your device</option>{product.compatibility.map(model=><option key={model}>{model}</option>)}</select></label>}
-     <div className="buttons"><button className="button primary" disabled={!canAdd(product)||Boolean(product.compatibility?.length&&!product.compatibility.includes(compatibility))} onClick={()=>add(product)}>Add to Bag</button>
-      {product.available&&(!product.compatibility?.length||product.compatibility.includes(compatibility))&&<Link className="button outline" href={'/checkout?device='+encodeURIComponent(product.id)}>Buy Now</Link>}
+     {quantityLimit>1&&<label>Quantity<select value={selectedQuantity} onChange={event=>setQuantity(Number(event.target.value))}>{Array.from({length:quantityLimit},(_,index)=><option key={index+1}>{index+1}</option>)}</select></label>}
+     <div className="buttons"><button className="button primary" disabled={!quantityLimit||Boolean(product.compatibility?.length&&!product.compatibility.includes(compatibility))} onClick={()=>add(product,selectedQuantity)}>Add to Bag</button>
+      {canAdd(product)&&(!product.compatibility?.length||product.compatibility.includes(compatibility))&&<Link className="button outline" href={'/checkout?device='+encodeURIComponent(product.id)}>Buy Now</Link>}
       {!product.available&&product.variant_id&&<button className="button outline" onClick={async()=>{try{setToast((await request('restock',{variant:product.variant_id})).message);}catch(error){setToast((error as Error).message);}}}>Notify me when in stock</button>}
       <button className="button outline" aria-pressed={saved.includes(product.slug)} onClick={()=>save(product.slug)}><Heart size={17}/> Save</button><button className="button outline" aria-pressed={compare.includes(product.id)} onClick={()=>compareDevice(product.id)}><GitCompare size={17}/> Compare</button><a className="text-link" href={whatsapp(product)}>WhatsApp enquiry</a>
      </div>
@@ -271,57 +299,38 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
    {page==='compare'&&<section className="wrap section"><h1>Compare iPhones</h1><label>Add a device<select value="" onChange={e=>{if(e.target.value)compareDevice(e.target.value);}}><option value="">Select an iPhone</option>{products.filter(p=>!compare.includes(p.id)).map(p=><option value={p.id} key={p.id}>{p.model} · {p.storage}GB · {p.condition}</option>)}</select></label>
     {compare.length>0&&<div className="table-scroll"><table><thead><tr><th>Specification</th>{compare.map(id=><th key={id}>{products.find(p=>p.id===id)?.model}<button className="icon" aria-label="Remove device" onClick={()=>compareDevice(id)}><X size={16}/></button></th>)}</tr></thead><tbody>{['price','storage','colour','condition','screen','chip','camera','battery','warranty'].map(key=><tr key={key}><th>{key}</th>{compare.map(id=>{const value=products.find(p=>p.id===id)?.[key as keyof Device];return <td key={id}>{key==='price'&&typeof value==='number'?money(value):String(value??'—')}</td>;})}</tr>)}</tbody></table></div>}
    </section>}
-   {page==='cart'&&<section className="wrap section shopping-bag"><header className="shopping-bag-heading"><h1>Shopping bag</h1><Link className="text-link" href="/shop">Continue shopping</Link></header>{selected.length?<div className="shopping-bag-layout"><div className="panel shopping-bag-items">{[...bagGroups.values()].map(([p,...units])=><div className="bag-row" key={p.id}><div className="bag-photo"><Photo p={p} demo={demo}/></div><div><Link href={'/product/'+p.slug}>{p.model}</Link><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small>{canGroup(p)&&<div className="buttons bag-quantity">
+   {page==='cart'&&<section className="wrap section shopping-bag"><header className="shopping-bag-heading"><h1>Shopping bag</h1><Link className="text-link" href="/shop">Continue shopping</Link></header>{selected.length+missingItems.length>0?<div className="shopping-bag-layout"><div className="panel shopping-bag-items">{[...bagGroups.values()].map(([p,...units])=><div className="bag-row" key={p.id}><div className="bag-photo"><Photo p={p} demo={demo}/></div><div><Link href={'/product/'+p.slug}>{p.model}</Link><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small>{bagGroupKey(p)!==p.id&&<div className="buttons bag-quantity">
  <button type="button" className="button outline" aria-label={'Decrease quantity of '+p.model} onClick={()=>changeList('cart',(units.at(-1)??p).id,false)}>−</button>
  <span aria-live="polite">Qty {units.length+1}</span>
- <button type="button" className="button outline" aria-label={'Increase quantity of '+p.model} disabled={!nextUnit(p)} onClick={()=>add(p)}>+</button>
-</div>}<small>{!canGroup(p)&&'Qty 1 · '}{p.available?'In stock':'Stock to be confirmed'}</small>{page==='cart'&&<div className="card-links"><button type="button" onClick={async()=>{if(await changeList('cart',p.id,false))setLater(items=>[...new Set([...items,p.id])]);}}>Save for later</button><button type="button" onClick={async()=>{if(saved.includes(p.slug)||await changeList('wishlist',p.slug,true))await changeList('cart',p.id,false);}}>Move to wishlist</button></div>}</div><strong>{money(p.price*(units.length+1))}</strong>{!checkoutDevice&&<button className="icon" aria-label={'Remove '+p.model} onClick={()=>changeList('cart',p.id,false)}><X size={18}/></button>}</div>)}</div>
+ <button type="button" className="button outline" aria-label={'Increase quantity of '+p.model} disabled={!availableUnits(p).length} onClick={()=>add(p)}>+</button>
+</div>}<small>{bagGroupKey(p)===p.id&&'Qty 1 · '}{canAdd(p)?'In stock':'Unavailable'}</small>{page==='cart'&&<div className="card-links"><button type="button" onClick={async()=>{if(await changeList('cart',p.id,false))setLater(items=>[...new Set([...items,p.id])]);}}>Save for later</button><button type="button" onClick={async()=>{if(saved.includes(p.slug)||await changeList('wishlist',p.slug,true))await changeList('cart',p.id,false);}}>Move to wishlist</button></div>}</div><strong>{money(p.price*(units.length+1))}</strong>{!checkoutDevice&&<button className="icon" aria-label={'Remove '+p.model} onClick={()=>changeList('cart',p.id,false)}><X size={18}/></button>}</div>)}{missingItems.map((id,index)=><div className="bag-row" key={id}><span>Item unavailable</span><button className="button outline" onClick={()=>changeList('cart',id,false)}>Remove unavailable item {index+1}</button></div>)}</div>
     <aside className="panel checkout-summary shopping-bag-summary" aria-labelledby="bag-summary-title">
      <h2 id="bag-summary-title">Bag summary</h2>
      <dl>
-      <div><dt>Items in bag</dt><dd>{selected.length}</dd></div>
-      <div><dt>{guideItems.length?'Estimated bag total':'Subtotal'}</dt><dd>{money(subtotal)}</dd></div>
-      {guideItems.length>0&&purchasable.length>0&&<div><dt>Available items subtotal</dt><dd>{money(checkoutSubtotal)}</dd></div>}
+      <div><dt>Items in bag</dt><dd>{cart.length}</dd></div>
+      <div><dt>Available items subtotal</dt><dd>{money(checkoutSubtotal)}</dd></div>
+      {purchasable.length>0&&!demo&&settings.delivery_fee!=null&&<>
+       <div><dt>Estimated delivery</dt><dd>{money(settings.delivery_fee)}</dd></div>
+       <div><dt>Available items with delivery</dt><dd>{money(checkoutSubtotal+settings.delivery_fee)}</dd></div>
+      </>}
      </dl>
-     {purchasable.length>0?<CartCheckoutLink signedIn={cartSignedIn}/>:<Link className="button primary full" href="/checkout?review=stock">Proceed to checkout</Link>}
-     {guideItems.length>0&&<p className="notice">{purchasable.length?'Items awaiting stock confirmation will stay in your bag.':'You can review these items at checkout. Payment requires confirmed stock.'}</p>}
+     {waitingForBag?<p role="status">{listSyncFailed?'Could not load your bag. Refresh to try again.':'Loading your bag…'}</p>:
+      purchasable.length>10?<p className="notice">Checkout supports up to 10 items per order. Save the remaining items for later.</p>:
+      unavailable?<><p className="notice">Remove unavailable items before paying.</p><button className="button primary full" disabled>Proceed to Payment</button></>:
+      <Link className="button primary full" href="/checkout">Proceed to Payment</Link>}
      {purchasable.length>0&&<p className="muted">Delivery and discounts are calculated at checkout.</p>}
     </aside></div>:<div className="empty">{checkoutDevice?'This phone is currently unavailable. ':'Your bag is empty. '}<Link href="/shop">Shop iPhones</Link></div>}{page==='cart'&&later.some(id=>products.some(p=>p.id===id))&&<section><h2>Saved for later</h2>{products.filter(p=>later.includes(p.id)).map(p=><div className="bag-row" key={p.id}><span>{p.model} · {p.condition}</span><button className="button outline" disabled={!canAdd(p)} onClick={async()=>{if(await changeList('cart',p.id,true))setLater(items=>items.filter(id=>id!==p.id));}}>Add to bag</button><button className="button outline" onClick={()=>setLater(items=>items.filter(id=>id!==p.id))}>Remove</button></div>)}</section>}</section>}
    {page==='checkout'&&<section className="wrap section checkout-page">
     <div className="checkout-heading"><h1>Checkout</h1><Link className="text-link" href="/cart">Back to bag</Link></div>
-    {!stockReview&&selected.length&&connected?<Checkout ids={selected.map(p=>p.id)} subtotal={subtotal} settings={settings} paymentAvailable={paymentAvailable}
+    {waitingForBag?<p role="status">{listSyncFailed?'Could not load your bag. Refresh to try again.':'Loading your bag…'}</p>:
+    !unavailable&&selected.length>0&&selected.length<=10&&connected?<Checkout ids={selected.map(p=>p.id)} subtotal={subtotal} settings={settings} paymentAvailable={paymentAvailable}
      items={<div className="checkout-items">{[...bagGroups.values()].map(([p,...units])=><div key={p.id} className="bag-row">
       <div className="bag-photo"><Photo p={p} demo={demo}/></div><div><strong>{p.model}</strong><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small><small>Qty {units.length+1}</small></div>
       <strong>{money(p.price*(units.length+1))}</strong>
      </div>)}</div>}/>
-    :guideItems.length>0?<div className="checkout-review">
-     <div className="checkout-details">
-      <section className="panel checkout-stock">
-       <h2>Delivery or collection</h2>
-       <p>Choose how to receive your order once you add an in-stock item to your bag.</p>
-      </section>
-      <section className="panel checkout-items">
-      <h2>Review your items</h2>
-      {guideItems.map(p=><div className="bag-row" key={p.id}>
-       <div className="bag-photo"><Photo p={p} demo={demo}/></div>
-       <div><Link className="text-link" href={'/product/'+p.slug}>{p.model}</Link><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small><small>Stock to be confirmed</small></div>
-       <strong>{money(p.price)}</strong>
-      </div>)}
-      </section>
-     </div>
-     <aside className="checkout-summary" aria-label="Order summary">
-      <section className="panel">
-       <h2>Order summary</h2>
-       <dl className="specs checkout-totals">
-        <div><dt>Items awaiting stock confirmation</dt><dd>{guideItems.length}</dd></div>
-        <div><dt>Estimated subtotal</dt><dd><strong>{money(guideItems.reduce((sum,p)=>sum+p.price,0))}</strong></dd></div>
-       </dl>
-       <Link className="button primary full" href="/help">Contact the store about stock</Link>
-      </section>
-     </aside>
-    </div>:<div className="empty">{selected.length?'Checkout is currently unavailable.':'There are no available items to check out.'} <Link href="/shop">Continue shopping</Link></div>}
+    :<div className="empty">{unavailable?'Review your bag for unavailable items.':'There are no available items to pay for.'} <Link href="/cart">Back to bag</Link></div>}
    </section>}
-   {['login','register','forgot-password','reset-password','account','orders','track','pay-order','payment-confirmation','payment-cancelled','payment-failed'].includes(page)&&<Customer page={page} returnToCheckout={query.get('next')==='checkout'} returnToPayment={query.get('next')==='pay-order'} checkoutDevice={query.get('device')??undefined}/>}
+   {['login','register','forgot-password','reset-password','account','orders','track','pay-order','payment-confirmation','payment-cancelled','payment-failed'].includes(page)&&<Customer page={page} returnToCheckout={query.get('next')==='checkout'} returnToPayment={query.get('next')==='pay-order'} checkoutDevice={query.get('device')??undefined} paymentReference={query.get('order')??undefined}/>}
    {page==='help'&&<section className="wrap section narrow"><h1>Help Centre</h1><div className="panel"><h2>Shopping and payment</h2><p><Link className="text-link" href="/register">Create an account</Link>, verify your email, and add an available phone to your shopping bag. Review delivery or collection at checkout and place your order. After automatic stock verification, pay through Payfast.</p><p><Link className="text-link" href="/orders">Track your orders</Link> in your account.</p><p><Link className="text-link" href="/returns">Returns and refunds</Link> ? <Link className="text-link" href="/warranty">Warranty</Link></p><p>Need help? <a className="text-link" href={whatsapp()}>WhatsApp 068 494 7164</a></p></div><CustomerSupport/><h2>Frequently asked questions</h2><FAQ/></section>}
    {['about','contact','faq','privacy','terms','returns','warranty'].includes(page)&&<section className="wrap section narrow"><h1>{{about:'About iNova Mobile',contact:'Contact us',faq:'Frequently asked questions',privacy:'Privacy policy',terms:'Terms and conditions',returns:'Returns and refunds',warranty:'Warranty policy'}[page]}</h1>{page==='about'&&<p>iNova Mobile is a South African online iPhone retailer offering brand-new and pre-owned devices, with delivery and collection options.</p>}{page==='contact'&&<p>Contact us on <a className="text-link" href={whatsapp()}>WhatsApp at 068 494 7164</a> for product assistance and order support.</p>}{page==='faq'&&<FAQ/>}{['privacy','terms','returns','warranty'].includes(page)&&<p className="policy">{settings[page as keyof Settings]||'Contact iNova Mobile for the current policy.'}</p>}</section>}
   </main>

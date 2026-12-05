@@ -1,12 +1,12 @@
 import {NextResponse as Response} from 'next/server';
-import {randomBytes} from 'node:crypto';
+import {createHmac,randomBytes} from 'node:crypto';
 import {z} from 'zod';
 import {auth,currentUser,database} from '@/lib/server';
 import {accountPassword,checkoutDeviceId,credentials,email,parseCheckout,phone,registration,savedAddress} from '@/lib/validation';
 import {paymentConfig,hostedCheckout,trackingHash} from '@/lib/payment';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
 type Props={params:Promise<{action:string}>};
-const actions=new Set(['quote','checkout','pay-order','cancel-order','support','support-request','restock','newsletter','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
+const actions=new Set(['quote','checkout','pay-order','cancel-order','payment-status','support','support-request','restock','newsletter','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
 const json=Response.json;
 const error=(message:string,status=400)=>json({error:message},{status});
 const selectOrder='order_reference,order_status,approval_status,payment_status,payment_deadline,customer_message,rejection_reason,delivery_fee,delivery_fee_pending,subtotal,discount_amount,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at';
@@ -25,7 +25,7 @@ export async function POST(request:Request,{params}:Props){
   const subject=action==='owner-login'?adminUsername:typeof body?.email==='string'&&body.email.length<255?body.email:undefined;
   if(!await allowRequest(request,action,subject))
    return error('Too many requests. Try again shortly.',429);
-  const privateOrderAction=['quote','checkout','track','pay-order','cancel-order'].includes(action);
+  const privateOrderAction=['quote','checkout','track','pay-order','cancel-order','payment-status'].includes(action);
   const orderUser=privateOrderAction?await currentUser():null;
   if(privateOrderAction&&!orderUser)return error('Please log in or create an iNova Mobile account to complete your purchase.',401);
   if(orderUser&&!orderUser.email_confirmed_at)return error('Verify your email address before continuing.',403);
@@ -38,11 +38,18 @@ export async function POST(request:Request,{params}:Props){
    order.email=user.email?.toLowerCase()??order.email;
    const ids=z.array(z.uuid()).parse(order.ids);
    await db.rpc('maintain_order_deadlines');
-   const token=randomBytes(32).toString('base64url');
-   const {data,error:failure}=await db.rpc('start_stock_checkout',{p_ids:ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_place:action==='checkout',p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:action==='checkout'?z.number().positive().parse(body.expected):null,p_source:'website'});
+   const checkoutKey=action==='checkout'?z.uuid().parse(body.checkoutKey):null;
+   const token=checkoutKey
+    ?createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY!).update(user.id+':'+checkoutKey).digest('base64url')
+    :randomBytes(32).toString('base64url');
+   const payload={p_ids:ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast'};
+   const {data,error:failure}=action==='checkout'
+    ?await db.rpc('place_payment_order',{...payload,p_expected:z.number().positive().parse(body.expected)})
+    :await db.rpc('start_stock_checkout',{...payload,p_place:false,p_expected:null,p_source:'website'});
    if(failure){
     if(failure.code==='PGRST202'||failure.code==='42883')return error('Checkout setup is incomplete. Please try again later.',503);
-    const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total'];
+    const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total',
+     'A payment order already exists. Open My Orders to continue.','This order is no longer eligible for payment.'];
     return error(allowed.includes(failure.message)?failure.message:'Could not create the order. Please try again.',409);
    }
    if(action==='quote'||!config)return json(data);
@@ -51,6 +58,16 @@ export async function POST(request:Request,{params}:Props){
     ...hostedCheckout(config,{reference,total:Number(data.total),name:order.name,email:order.email})},{status:201});
   }
   if(!db)return error(['login','register','forgot-password'].includes(action)?'Customer accounts are temporarily unavailable. Please try again later.':'This service is awaiting configuration.',503);
+  if(action==='payment-status'){
+   const reference=z.string().regex(/^INO-[A-F0-9]{12}$/).parse(body.reference);
+   const result=await db.from('orders').select('order_reference,order_status,payment_status,total_amount,payments(payment_status,created_at)')
+    .eq('order_reference',reference).eq('user_id',orderUser!.id).maybeSingle();
+   if(result.error)return error('Could not read payment status.',503);
+   if(!result.data)return error('Order not found.',404);
+   const latest=result.data.payments.sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];
+   return json({reference,status:result.data.payment_status,orderStatus:result.data.order_status,
+    attempt:latest?.payment_status,total:Number(result.data.total_amount)});
+  }
   if(action==='newsletter'){
    const parsed=email.parse(body.email).toLowerCase();
    const {error:failure}=await db.from('newsletter_subscriptions').upsert({email:parsed},{onConflict:'email',ignoreDuplicates:true});
@@ -88,7 +105,9 @@ export async function POST(request:Request,{params}:Props){
   }
   const client=await auth();
   if(!client)return error('Customer accounts are temporarily unavailable. Please try again later.',503);
-  const origin=process.env.NEXT_PUBLIC_SITE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:3000';
+  const origin=process.env.NEXT_PUBLIC_SITE_URL||process.env.RENDER_EXTERNAL_URL||
+   (process.env.NODE_ENV==='development'?new URL(request.url).origin:null);
+  if(!origin&&['register','forgot-password'].includes(action))return error('Account email setup is incomplete.',503);
   if(action==='owner-login'){
    const adminEmail=process.env.INOVA_ADMIN_EMAIL;
    if(!adminEmail)return error('Administrator sign-in is awaiting configuration.',503);
@@ -110,7 +129,7 @@ export async function POST(request:Request,{params}:Props){
    const input=registration.safeParse(body);
    if(!input.success)return error(input.error.issues[0]?.message??'Check your registration details.');
    const account=input.data;
-   const callback=new URL('/auth/callback',origin);
+   const callback=new URL('/auth/callback',origin!);
    if(body.next==='checkout'||body.next==='pay-order')callback.searchParams.set('next',body.next);
    const device=checkoutDeviceId.safeParse(body.device);
    const {data,error:failure}=await client.auth.signUp({email:account.email,password:account.password,options:{data:{full_name:account.firstName+' '+account.lastName,phone_number:account.phone,store_terms:true,store_privacy:true},emailRedirectTo:callback.href}});
@@ -131,7 +150,7 @@ export async function POST(request:Request,{params}:Props){
    return response;
   }
   if(action==='forgot-password'){
-   const {error:failure}=await client.auth.resetPasswordForEmail(email.parse(body.email),{redirectTo:new URL('/auth/callback?next=reset-password',origin).href});
+   const {error:failure}=await client.auth.resetPasswordForEmail(email.parse(body.email),{redirectTo:new URL('/auth/callback?next=reset-password',origin!).href});
    return failure?error('Password reset is temporarily unavailable.'):json({message:'If the address is registered, you will receive a reset link.'});
   }
   const user=await currentUser();
@@ -192,7 +211,7 @@ export async function POST(request:Request,{params}:Props){
   }
   if(action==='account'){
    await db.rpc('maintain_order_deadlines');
-   const [profile,orders,addresses,notifications,reviews,returns,marketing]=await Promise.all([db.from('profiles').select('full_name,email,phone_number,role').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,product_details_snapshot,quantity,unit_price),payments(transaction_reference,amount,paid_at,payment_status),history:order_status_history(status,occurred_at),offers:order_revision_offers(offer_id,quote,expires_at,state)').eq('user_id',user.id).eq('offers.state','open').order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal,recipient_name,recipient_phone,unit,delivery_instructions,is_default').eq('user_id',user.id).order('address_id'),
+   const [profile,orders,addresses,notifications,reviews,returns,marketing]=await Promise.all([db.from('profiles').select('full_name,email,phone_number,role').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,product_details_snapshot,quantity,unit_price),payments(transaction_reference,amount,paid_at,payment_status),history:order_status_history(status,occurred_at)').eq('user_id',user.id).order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal,recipient_name,recipient_phone,unit,delivery_instructions,is_default').eq('user_id',user.id).order('address_id'),
     db.from('notifications').select('notification_id,title,message,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
     db.from('reviews').select('review_id,rating,comment,moderation_status,products(model_name)').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
     db.from('returns').select('return_id,reason,return_status,refund_amount,orders!inner(order_reference,user_id)').eq('orders.user_id',user.id).order('created_at',{ascending:false}).limit(25),

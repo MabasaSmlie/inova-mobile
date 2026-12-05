@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import {notFound} from 'next/navigation';
 import {adminUser,database} from '@/lib/server';
 import {paymentConfig} from '@/lib/payment';
 import {AdminLogin} from '@/components/workflows';
-import {AdminPanel,type AdminRow} from '@/components/admin';
+import {AdminPanel,type AdminRow,type ProductImage} from '@/components/admin';
 import {AdminPreview} from '@/components/admin-preview';
 import {demoMode,money} from '@/lib/catalog';
 export const dynamic='force-dynamic';
@@ -14,7 +15,7 @@ const selections:Record<string,string>={
  categories:'category_id,category_name,slug,description,is_active',
  'accessory-stock':'variant_id,sku,available_quantity,reserved_quantity,sold_quantity,low_stock_threshold',
  inventory:'inventory_id,variant_id,sku,stock_status,battery_health,condition_grade,selling_price_override,reserved_until',
- orders:'order_id,order_reference,order_source,payment_provider,order_status,fulfilment_status,total_amount,delivery_method,tracking_number,created_at',
+ orders:'order_id,order_reference,order_source,payment_provider,order_status,payment_status,fulfilment_status,total_amount,delivery_method,tracking_number,created_at',
  promotions:'promotion_id,promotion_name,discount_code,discount_type,discount_value,usage_limit,is_active,is_daily_deal,end_date',
  reviews:'review_id,rating,comment,moderation_status',returns:'return_id,reason,return_status,created_at',
  support:'request_id,user_id,order_id,subject,message,status,response,created_at',
@@ -23,6 +24,8 @@ const selections:Record<string,string>={
 };
 type Props={params:Promise<{section?:string[]}>;searchParams:Promise<{page?:string|string[]}>};
 const paymentPageSize=50;
+type OrderItem={item_id:string;product_name_snapshot:string;inventory_id:string;variant_id:string;quantity:number;unit_price:number;
+ products:{product_images:{image_url:string;inventory_id:string|null;variant_id:string|null;display_order:number}[]}|null};
 type PaymentOrder={order_reference:string;customer_name:string;customer_email:string};
 export default async function Admin({params,searchParams}:Props){
  const path=(await params).section??[];
@@ -36,14 +39,18 @@ export default async function Admin({params,searchParams}:Props){
  const active=path[0]??'dashboard';
  if(path.length>1||(active!=='dashboard'&&!sections.some(([name])=>name===active)))notFound();
  let rows:AdminRow[]=[];
+ let productImages:ProductImage[]=[];
  let variants:AdminRow[]=[];
  let categories:AdminRow[]=[];
  let settings:Record<string,unknown>={};
  let loadError=false;
  let paymentPage=1;
  let hasMorePayments=false;
+ let orderItems:Record<string,OrderItem[]>={};
+ let orderPage=1;
+ let hasMoreOrders=false;
  const readiness=active==='dashboard'?await Promise.all([
-  db.rpc('order_approval_counts'),
+  db.from('orders').select('order_id,payment_deadline').limit(1),
   db.from('categories').select('category_id').limit(1),
   db.from('public_catalogue').select('id',{count:'exact',head:true}).eq('available',true),
   db.from('settings').select('value').eq('key','store').maybeSingle()
@@ -78,21 +85,37 @@ export default async function Admin({params,searchParams}:Props){
  if(selections[active]){
   const table=active==='customers'?'profiles':active==='accessory-stock'?'accessory_inventory':active==='support'?'support_requests':active;
   const query=db.from(table).select(selections[active]).limit(100);
-  const result=await (active==='support'?query.order('status').order('created_at',{ascending:false}):active==='notifications'?query.order('created_at',{ascending:false}):query);
+  if(active==='orders'){
+   const {page}=await searchParams;
+   if(typeof page==='string'&&/^\d{1,7}$/.test(page))orderPage=Math.max(1,Number(page));
+  }
+  const offset=(orderPage-1)*paymentPageSize;
+  const result=await (active==='orders'?db.from('orders').select(selections.orders).order('created_at',{ascending:false}).order('order_id',{ascending:false}).range(offset,offset+paymentPageSize):
+   active==='support'?query.order('status').order('created_at',{ascending:false}):active==='notifications'?query.is('user_id',null).order('created_at',{ascending:false}):query);
   rows=(result.data??[]) as unknown as AdminRow[];loadError=!!result.error;
+  if(active==='orders'){
+   hasMoreOrders=rows.length>paymentPageSize;
+   rows=rows.slice(0,paymentPageSize);
+  }
  }
  if(active==='orders'&&rows.length){
-  const details=await db.from('orders').select('order_id,customer_name,customer_email,customer_phone,delivery_address,items:order_items(product_name_snapshot,quantity),transactions:payments(transaction_reference,payment_status)')
-   .in('order_id',rows.map(row=>row.order_id));
+  const details=await db.from('orders').select('order_id,customer_name,customer_email,customer_phone,delivery_address,items:order_items(item_id,product_name_snapshot,inventory_id,variant_id,quantity,unit_price,products(product_images(image_url,inventory_id,variant_id,display_order))),transactions:payments(payment_method,transaction_reference,payment_status,amount,created_at)')
+   .in('order_id',rows.map(row=>row.order_id)).overrideTypes<{items:OrderItem[]}[]>();
   loadError ||= !!details.error;
+  orderItems=Object.fromEntries((details.data??[]).map(order=>[order.order_id,order.items]));
   if(details.data)rows=rows.map(row=>{
    const detail=details.data.find(order=>order.order_id===row.order_id);
    if(!detail)return row;
    const address=detail.delivery_address;
+   const transactions=[...detail.transactions].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+   const settled=transactions.find(transaction=>['confirmed','refunded'].includes(transaction.payment_status));
+   const payment=settled??transactions[0];
    return {...row,customer:detail.customer_name,email:detail.customer_email,phone:detail.customer_phone,
     address:address?[address.unit,address.street,address.suburb,address.city,address.province,address.postal,address.delivery_instructions].filter(Boolean).join(', '):null,
     items:detail.items.map(item=>item.quantity+' × '+item.product_name_snapshot).join(', '),
-    verified_payment:detail.transactions.find(payment=>payment.payment_status==='confirmed')?.transaction_reference??null};
+    payment_method:payment?.payment_method??null,paid_amount:settled?money(Number(settled.amount)):null,
+    payment_status:row.payment_status==='paid'?'Paid':row.payment_status==='unpaid'?'Awaiting payment':row.payment_status,
+    last_payment_attempt:payment?.payment_status??null,transaction_reference:payment?.transaction_reference??null};
   });
  }
  if(active==='promotions'&&rows.length){
@@ -124,8 +147,17 @@ export default async function Admin({params,searchParams}:Props){
    if(variantDetails.data)variants=variants.map(row=>({...row,...variantDetails.data.find(item=>item.variant_id===row.variant_id)}));
   }
  }
- const summary=(active==='dashboard'||active==='reports')?await db.rpc('sales_summary'):null;
+ if(active==='products'&&rows.length){
+  const pictures=await db.from('product_images').select('image_id,product_id,image_url,alt_text').in('product_id',rows.map(row=>row.product_id))
+   .order('display_order').order('image_id');
+  productImages=pictures.data??[];
+  loadError ||= !!pictures.error;
+ }
+ const summary=(active==='dashboard'||active==='reports')?await db.rpc('retail_sales_summary'):null;
  loadError ||= !!summary?.error;
+ const alerts=active==='dashboard'?await db.from('notifications').select('notification_id,title,message')
+  .is('user_id',null).order('created_at',{ascending:false}).limit(5):null;
+ loadError ||= !!alerts?.error;
  return <main className="wrap section"><Link className="text-link" href="/">Back to iNova Mobile</Link><h1>Administration</h1><div className="admin-shell"><nav className="admin-nav" aria-label="Administration"><Link className="button outline" href="/admin">Dashboard</Link>{sections.map(([key,label])=><Link aria-current={active===key?'page':undefined} className={'button '+(key===active?'primary':'outline')} key={key} href={'/admin/'+key}>{label}</Link>)}</nav>
  <div className="admin-content"><h2>{sections.find(([key])=>key===active)?.[1]??'Dashboard'}</h2>
  {loadError&&<p className="notice" role="alert">Some data could not be loaded.</p>}
@@ -137,7 +169,29 @@ export default async function Admin({params,searchParams}:Props){
   </li>)}</ul>
  </section>}
  {summary?.data&&<div className="categories">{Object.entries(summary.data.counts as Record<string,number>).map(([key,value])=><div className="panel" key={key}><h3>{key.replaceAll('_',' ')}</h3><strong>{key==='verified_revenue'?money(value):value.toLocaleString('en-ZA')}</strong></div>)}</div>}
- {<AdminPanel key={active} active={active} rows={rows} variants={variants} categories={categories} settings={settings} sales={summary?.data.daily??[]} bestSellers={summary?.data.best_sellers??[]} orderStatuses={summary?.data.order_statuses??[]} />}
+ {alerts?.data&&<section className="panel"><h3>Recent notifications</h3>
+  {alerts.data.length>0?<ul>{alerts.data.map(alert=><li key={alert.notification_id}><strong>{alert.title}</strong> · {alert.message}</li>)}</ul>:<p>No notifications yet.</p>}
+  <Link className="text-link" href="/admin/notifications">View all notifications</Link>
+ </section>}
+ {active==='orders'&&rows.map(row=><details key={String(row.order_id)} className="panel">
+  <summary>{row.order_reference} · {row.customer} · {money(Number(row.total_amount))}</summary>
+  <p>{row.email} · {row.phone}</p>
+  {row.address&&<p>{row.address}</p>}
+  <ul>{(orderItems[String(row.order_id)]??[]).map(item=>{
+   const images=item.products?.product_images??[];
+   const image=[...images].sort((a,b)=>a.display_order-b.display_order);
+   const photo=image.find(candidate=>candidate.inventory_id===item.inventory_id)
+    ??image.find(candidate=>!candidate.inventory_id&&candidate.variant_id===item.variant_id)
+    ??image.find(candidate=>!candidate.inventory_id&&!candidate.variant_id);
+   return <li key={item.item_id}>{photo&&<Image src={photo.image_url} alt={item.product_name_snapshot} width={56} height={56} unoptimized/>}
+    {item.quantity} × {item.product_name_snapshot} · {money(Number(item.unit_price))} each</li>;
+  })}</ul>
+ </details>)}
+ {<AdminPanel key={active} active={active} rows={rows} variants={variants} categories={categories} productImages={productImages} settings={settings} sales={summary?.data.daily??[]} bestSellers={summary?.data.best_sellers??[]} orderStatuses={summary?.data.order_statuses??[]} />}
+ {active==='orders'&&!loadError&&(orderPage>1||hasMoreOrders)&&<nav className="buttons" aria-label="Order pages">
+  {orderPage>1&&<Link className="button outline" href={'/admin/orders?page='+(orderPage-1)}>Previous orders</Link>}
+  {hasMoreOrders&&<Link className="button outline" href={'/admin/orders?page='+(orderPage+1)}>Next orders</Link>}
+ </nav>}
  {active==='payments'&&!loadError&&(paymentPage>1||hasMorePayments)&&<nav className="buttons" aria-label="Payment pages">
   {paymentPage>1&&<Link className="button outline" href={'/admin/payments?page='+(paymentPage-1)}>Previous payments</Link>}
   {hasMorePayments&&<Link className="button outline" href={'/admin/payments?page='+(paymentPage+1)}>Next payments</Link>}

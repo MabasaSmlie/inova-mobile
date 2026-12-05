@@ -1,5 +1,8 @@
 .runtime/
 node_modules/
+.venv/
+venv/
+*.log
 .next/
 .env*
 !.env.example

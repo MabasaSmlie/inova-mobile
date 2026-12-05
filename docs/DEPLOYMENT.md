@@ -2,10 +2,40 @@
 
 ## GitHub and Render
 
-1. Push the project to a GitHub repository. Keep local environment files out of Git.
-2. In Render, create a Blueprint and connect the GitHub repository. The root `render.yaml` defines a Node web service and its build and start commands.
-3. Enter the Supabase connection settings and the verified owner email in Render. Set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS origin assigned to the service, then use that same origin for the Supabase Auth site URL and callback allowlist.
-4. Apply the Supabase migrations before using the storefront. After the first deploy, check the catalogue and sign in at `/admin`.
+1. Apply pending files in `supabase/migrations` in filename order to the target Supabase project. Back up the production database and check the migrations in staging first. Optionally load `supabase/seed.sql` for initial pricing. The seed creates no stock and preserves existing variant prices.
+2. Push the source to GitHub and connect the repository as a Blueprint in Render. The Next.js service serves pages and API routes on one HTTPS origin. Supabase supplies persistent PostgreSQL, Auth and the public `product-images` storage bucket.
+3. Set `NEXT_PUBLIC_SITE_URL` to the canonical Render HTTPS origin. In Supabase Auth set the same Site URL and allow `https://<your-render-host>/auth/callback`.
+4. Deploy and check `/api/health` for HTTP 200. Confirm database access by signing in at `/admin` and checking the catalogue. Use the service logs in Render to investigate deployment errors.
+
+| Render setting | Value |
+| --- | --- |
+| Build | `npm ci --include=dev && npm run build` |
+| Start | `npm start -- --hostname 0.0.0.0` |
+| Port | Render injects `PORT`, which Next.js reads at startup |
+| Health check | `/api/health` |
+
+[Render web services](https://render.com/docs/web-services) · [Render health checks](https://render.com/docs/health-checks)
+
+| Environment variable | Value |
+| --- | --- |
+| `NODE_VERSION` | Set by the Blueprint |
+| `NEXT_PUBLIC_SITE_URL` | Public HTTPS origin |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role secret, server only |
+| `INOVA_ADMIN_EMAIL` | Verified owner’s Supabase Auth email |
+| `INOVA_ADMIN_USERNAME` | Optional owner sign-in alias |
+| `PAYFAST_MODE`, `PAYFAST_LIVE_ENABLED` | Start with `sandbox` and `false` |
+| `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE` | Sandbox merchant settings |
+| `PAYFAST_TRUSTED_IP_HEADER` | Trusted ingress header for provider IP verification |
+| `INOVA_TRUSTED_IP_HEADER` | Optional verified ingress header for IP rate limits |
+| `INOVA_EMAIL_DISPATCH_SECRET`, `INOVA_RESEND_API_KEY`, `INOVA_EMAIL_FROM`, `INOVA_ORDER_EMAIL` | Optional transactional email and scheduled dispatch settings |
+
+Keep secrets in Render’s environment settings and Supabase Auth configuration. The application uses Supabase API credentials and Supabase-managed JWT signing. Frontend calls use relative URLs.
+
+## Product photography
+
+Run `npm run audit:images` before deployment. It scans the bundled catalogue’s image assignments by content hash. Check model and colour match, viewing angles and usage rights separately. Uploaded stock photos live in Supabase Storage and can be managed under Administration → Products → Product pictures. New uploads are resized to WebP and checked against the fingerprints of previous uploads. Verify each published variant with approved photographs in production and upload device-specific photos for pre-owned stock when available.
 
 The Blueprint uses a free Render web service. Keep Payfast credentials in Render environment settings. Use separate services and databases for sandbox and live payments.
 
@@ -13,7 +43,7 @@ The Blueprint uses a free Render web service. Keep Payfast credentials in Render
 
 1. Configure the sandbox merchant ID, merchant key and passphrase. Set `PAYFAST_MODE=sandbox`.
 2. Configure `PAYFAST_TRUSTED_IP_HEADER` for the single client IP header that your trusted ingress overwrites. Verify the hosting platform's documented handling of that header and the actual Payfast notification source in staging.
-3. Configure at least one fulfilment method, add staging stock, and place an unpaid order from a verified customer account. Checkout reserves available stock and sends the customer to Payfast immediately. My Orders offers payment retry until the reservation expires. The Payfast notification endpoint is `/api/payfast/notify`.
+3. Apply migration `022_direct_payments.sql` after all earlier migrations. Configure at least one fulfilment method and publish staging stock. Add products as a guest, select **Proceed to Payment**, and sign in or register. Confirm the bag is restored, then choose fulfilment and select **Pay Now**. The app reserves stock, saves the order, and opens Payfast. My Orders offers payment retry until the reservation expires. The Payfast notification endpoint is `/api/payfast/notify`.
 4. Verify amount, merchant, signature, IP validation, the provider's server validation response, order status, and allocation. Replaying the verified event must leave the original result unchanged. Test cancellation, out-of-stock, and an expired reservation.
 
 ## Live checkout
@@ -32,4 +62,4 @@ Set the Resend API key, verified sender, and optional merchant notification addr
 
 Import the GitHub repository as a Next.js project and use the same Supabase and Payfast variables as the local application. Set the public site URL to the deployed HTTPS domain and allow its Auth callback in Supabase. Configure the payment notification endpoint at /api/payfast/notify. Use Supabase Cron or an authenticated external scheduler for deadline maintenance and order emails. Test with a sandbox merchant before enabling live payments.
 
-Apply migrations through 016. Migration 016 enables Help Centre requests and the administrator support inbox. Under Website Settings, enter the real delivery or collection estimate alongside the fee or address.
+Under Website Settings, enter the real delivery or collection estimate alongside the fee or address.

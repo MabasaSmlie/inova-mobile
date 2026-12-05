@@ -13,6 +13,6 @@ In Supabase Auth, allow new users to sign up, keep Confirm email enabled, and co
 
 For payments, deploy the app at a public HTTPS address and set `NEXT_PUBLIC_SITE_URL` to that address. Set the Payfast mode, merchant ID, merchant key, passphrase, and a trusted client IP header supplied by your hosting proxy. Start with sandbox mode. After completing a sandbox order, sign in at `/admin/payments` and match the Payfast transaction to its order reference and customer. Set `PAYFAST_LIVE_ENABLED=true` when switching to live merchant credentials.
 
-Apply every migration through 014. Load the seed SQL for proposed hidden listings. Approve prices and enter actual stock before publishing. Configure a delivery fee or collection address before accepting orders.
+Apply every migration in filename order. Load the seed SQL for the proposed catalogue, including PlayStation and charging products. The seed preserves existing variant prices. Review prices and enter actual stock before publishing. Configure a delivery fee or collection address before accepting orders.
 
 Storefront checkout requires a verified account. Customers pay immediately on Payfast and can retry in My Orders while their reservation is active. Configure the approved Terms and Privacy Policy before enabling public registration.

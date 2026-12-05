@@ -1,7 +1,7 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import Link from 'next/link';
-import {PackageCheck,Truck,X} from 'lucide-react';
+import {PackageCheck,Truck} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {provinces} from '@/lib/validation';
 import {money} from '@/lib/catalog';
@@ -48,28 +48,6 @@ export function CustomerSupport(){
   </>}
  </section>;
 }
-export function CartCheckoutLink({signedIn}:{signedIn:boolean}){
- const dialog=useRef<HTMLDialogElement>(null);
- if(signedIn)return <Link className="button primary full" href="/checkout">Proceed to checkout</Link>;
- return <>
-  <button className="button primary full" type="button" onClick={()=>dialog.current?.showModal()}>Proceed to checkout</button>
-  <dialog ref={dialog} className="cart-sign-in" aria-labelledby="cart-sign-in-title" onClick={event=>{
-   if(event.target===event.currentTarget){
-    const box=event.currentTarget.getBoundingClientRect();
-    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)event.currentTarget.close();
-   }
-  }}>
-   <button type="button" aria-label="Close sign-in" className="icon cart-sign-in-close" onClick={()=>dialog.current?.close()}><X size={20}/></button>
-   <h2 id="cart-sign-in-title">Sign in to checkout</h2>
-   <p>Your items will stay in your bag.</p>
-   <FormBox action="login" fields={forms.login.fields} label="Sign in and continue" onDone={()=>window.location.assign('/checkout')}/>
-   <div className="buttons form-status">
-    <Link className="text-link" href="/forgot-password">Forgot password?</Link>
-    <Link className="button outline" href="/register?next=checkout">Create account</Link>
-   </div>
-  </dialog>
- </>;
-}
 type PaymentHandoff={token?:string;endpoint:string;fields:Record<string,string>};
 function handOff(result:PaymentHandoff){
  if(result.token)sessionStorage.setItem('inova-tracking',result.token);
@@ -115,21 +93,30 @@ export function Checkout({ids,subtotal,settings,paymentAvailable,items}:{ids:str
   if(busy||!available||!paymentAvailable)return;
   const details={...Object.fromEntries(new FormData(e.currentTarget)),ids,method};
   setBusy(true);setMessage('');
+  const keyName='inova-payment-attempt:'+ids.slice().sort().join(',');
   try{
-   const latest=await request('quote',details);
-   setQuote(latest);
-   if(Math.round(Number(latest.total)*100)!==Math.round(shownTotal*100)||latest.fee_pending!==deliveryPending){
-    setMessage('Your total has changed. Review it and select Place Order to continue.');
-    return;
-   }
-   const result=await request('checkout',{...details,expected:Number(latest.total)});
+   const checkoutKey=sessionStorage.getItem(keyName)??crypto.randomUUID();
+   sessionStorage.setItem(keyName,checkoutKey);
+   const result=await request('checkout',{...details,expected:Number(shownTotal.toFixed(2)),checkoutKey});
+   sessionStorage.removeItem(keyName);
    setPending({reference:result.reference,total:Number(result.total),date:result.createdAt});
    try{
     const bag=JSON.parse(localStorage.getItem('inova-cart')??'[]');
     if(Array.isArray(bag))localStorage.setItem('inova-cart',JSON.stringify(bag.filter(id=>!ids.includes(id))));
    }catch{ /* The submitted order is already saved. */ }
    handOff(result);
-  }catch(error){setMessage((error as Error).message);}finally{setBusy(false);}
+  }catch(error){
+   const failure=(error as Error).message;
+   if(failure==='Review the updated order total'){
+    try{
+     setQuote(await request('quote',details));
+     setMessage('Your total has changed. Review it and select Pay Now to continue.');
+    }catch(quoteError){setMessage((quoteError as Error).message);}
+   }else{
+    if(failure==='This order is no longer eligible for payment.')sessionStorage.removeItem(keyName);
+    setMessage(failure);
+   }
+  }finally{setBusy(false);}
  }
  if(pending)return <section className="panel">
   <h2>Order placed</h2>
@@ -178,8 +165,9 @@ export function Checkout({ids,subtotal,settings,paymentAvailable,items}:{ids:str
   </dl>
   {!available&&<p className="notice">No delivery or collection option is currently available.</p>}
   {!paymentAvailable&&<p className="notice">Online payments are currently unavailable.</p>}
-  <button className="button primary full" disabled={busy||!available||!paymentAvailable}>{busy?'Placing order…':'Place order and pay'}</button>
-  {message&&<p role="status" className="form-status">{message}</p>}
+  {paymentAvailable&&<p className="muted">Payfast securely collects your card details and handles any bank verification.</p>}
+  <button className="button primary full" disabled={busy||!available||!paymentAvailable}>{busy?'Opening Payfast…':'Pay Now'}</button>
+  {message&&<p role="status" className="form-status">{message} <Link className="text-link" href="/orders">My Orders</Link></p>}
  </section>
  <details className="panel checkout-item-details" open>
   <summary>{method==='delivery'?'Items for delivery':'Items for collection'}</summary>
@@ -204,21 +192,16 @@ type AccountActivity={
  collectionAddress?:string;
 };
 type SavedAddress={address_id:string;street:string;suburb:string;city:string;province:string;postal:string;recipient_name:string|null;recipient_phone:string|null;unit:string|null;delivery_instructions:string|null;is_default:boolean};
-type OrderOffer={offer_id:string;expires_at:string;quote:{
- items:{model:string;storage:number;colour:string;condition:string;battery:number|null;unit_price:number}[];
- total:number;delivery_fee:number;discount:number;
-}};
 type Order={
  created_at?:string;history?:{status:string;occurred_at:string}[];order_reference:string;order_status:string;
  approval_status?:string;payment_status?:string;payment_deadline?:string;customer_message?:string;rejection_reason?:string;
  fulfilment_status:string;tracking_number?:string;total_amount:number;delivery_method?:string;delivery_fee?:number;delivery_fee_pending?:boolean;discount_amount?:number;
  payment_provider?:string;collection_address?:string;
- offers?:OrderOffer[];
  payments?:{transaction_reference:string;amount:number;paid_at:string;payment_status:string}[];
  items?:{item_id:string;product_name_snapshot:string;quantity:number;unit_price:number;
   product_details_snapshot:{storage_capacity?:number;colour?:string;condition?:string}}[];
 };
-const statusLabels:Record<string,string>={placed:'Order placed',pending_approval:'Pending Approval',under_review:'Stock Review',approved:'Approved',
+const statusLabels:Record<string,string>={placed:'Order placed',
  pending_payment:'Awaiting Payment',payment_expired:'Payment Expired',payment_confirmed:'Payment Confirmed',
  ready_for_collection:'Ready for collection',out_for_delivery:'Out for delivery'};
 const labelStatus=(status:string)=>statusLabels[status]??status.replaceAll('_',' ');
@@ -238,7 +221,7 @@ function CustomerOrderActions({order,activity,onCancelled}:{order:Order;activity
  },[]);
  const expired=order.order_status==='payment_expired'||(now>0&&Boolean(order.payment_deadline)&&Date.parse(order.payment_deadline!)<=now&&order.order_status==='pending_payment');
  const approved=['automatic','approved'].includes(order.approval_status??'')&&order.order_status==='pending_payment'&&order.payment_status==='unpaid';
- const canCancel=order.approval_status!=='legacy'&&['pending_approval','under_review','pending_payment'].includes(order.order_status)&&!expired;
+ const canCancel=order.approval_status!=='legacy'&&order.order_status==='pending_payment'&&!expired;
  async function change(action:'pay-order'|'cancel-order'){
   if(action==='cancel-order'&&!window.confirm('Cancel this order?'))return;
   setBusy(true);setMessage('');
@@ -260,11 +243,32 @@ function CustomerOrderActions({order,activity,onCancelled}:{order:Order;activity
 }
 function downloadReceipt(reference:string,payment:NonNullable<Order['payments']>[number]){
  const receipt=['iNova Mobile payment receipt','Order: '+reference,'Payfast transaction: '+payment.transaction_reference,'Payment status: '+payment.payment_status,'Amount: '+money(Number(payment.amount)),'Payment date: '+new Date(payment.paid_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})].join('\n');
- const url=URL.createObjectURL(new Blob([receipt],{type:'text/plain'}));
- const link=document.createElement('a');link.href=url;link.download=reference+'-receipt.txt';link.click();
+ downloadOrderDocument(reference+'-receipt.txt',receipt);
+}
+function downloadInvoice(order:Order){
+ const items=order.items??[];
+ const lines=[
+  'iNova Mobile order invoice',
+  'Order: '+order.order_reference,
+  ...(order.created_at?['Order date: '+new Date(order.created_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})]:[]),
+  ...(order.payment_provider==='payfast_sandbox'?['Sandbox transaction']:[]),
+  '',
+  ...items.map(item=>item.quantity+' × '+item.product_name_snapshot+' at '+money(Number(item.unit_price))),
+  '',
+  'Subtotal: '+money(items.reduce((total,item)=>total+item.quantity*Number(item.unit_price),0)),
+  'Delivery: '+money(Number(order.delivery_fee??0)),
+  'Discount: '+money(Number(order.discount_amount??0)),
+  'Order total: '+money(Number(order.total_amount)),
+  'Payment status: '+(order.payment_status??labelStatus(order.order_status))
+ ];
+ downloadOrderDocument(order.order_reference+'-invoice.txt',lines.join('\n'));
+}
+function downloadOrderDocument(filename:string,content:string){
+ const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
+ const link=document.createElement('a');link.href=url;link.download=filename;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice}:{page:string;returnToCheckout:boolean;returnToPayment:boolean;checkoutDevice?:string}){
+export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice,paymentReference}:{page:string;returnToCheckout:boolean;returnToPayment:boolean;checkoutDevice?:string;paymentReference?:string}){
  const router=useRouter();
  const [orders,setOrders]=useState<Order[]>([]);
  const [orderFilter,setOrderFilter]=useState('all');
@@ -273,15 +277,59 @@ export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice}:
  const [savedAddresses,setSavedAddresses]=useState<SavedAddress[]>([]);
  const [status,setStatus]=useState('');
  const [token,setToken]=useState('');
+ const [payment,setPayment]=useState<{reference:string;status:string;orderStatus:string;attempt?:string;total:number}|null>(null);
+ const [paymentError,setPaymentError]=useState('');
  const [account,setAccount]=useState<{email?:string;full_name?:string;phone_number?:string;role?:string}|null>(null);
  useEffect(()=>{
   if(page==='account'||page==='orders'){
-   request('account').then(result=>{setAccount(result.profile);setOrders(result.orders);setSavedAddresses(result.addresses);setActivity(result);}).catch(error=>setStatus(error.message));
+   let active=true;
+   let loading=false;
+   let signedIn=false;
+   async function refresh(initial=false){
+    if(loading||(!initial&&(!signedIn||document.hidden)))return;
+    loading=true;
+    try{
+     const result=await request('account');
+     if(!active)return;
+     signedIn=Boolean(result.profile);
+     setAccount(result.profile);
+     setOrders(result.orders);
+     setSavedAddresses(result.addresses);
+     setActivity(result);
+    }catch(error){
+     if(active&&initial)setStatus((error as Error).message);
+    }finally{loading=false;}
+   }
+   void refresh(true);
+   const timer=window.setInterval(()=>void refresh(),45000);
+   const onVisible=()=>void refresh();
+   document.addEventListener('visibilitychange',onVisible);
+   return ()=>{
+    active=false;
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange',onVisible);
+   };
   }
   if(page==='payment-confirmation'||page==='payment-cancelled'){
    queueMicrotask(()=>setToken(sessionStorage.getItem('inova-tracking')??''));
   }
  },[page]);
+ useEffect(()=>{
+  if(!page.startsWith('payment-')||!paymentReference)return;
+  let active=true;
+  let timer:number|undefined;
+  async function refresh(remaining:number){
+   try{
+    const result=await request('payment-status',{reference:paymentReference});
+    if(!active)return;
+    setPayment(result);
+    if(result.orderStatus==='pending_payment'&&remaining>0)
+     timer=window.setTimeout(()=>void refresh(remaining-1),3000);
+   }catch(error){if(active)setPaymentError((error as Error).message);}
+  }
+  void refresh(10);
+  return ()=>{active=false;window.clearTimeout(timer);};
+ },[page,paymentReference]);
  function refreshAddresses(){
   request('account').then(result=>setSavedAddresses(result.addresses)).catch(error=>setStatus(error.message));
  }
@@ -299,8 +347,8 @@ export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice}:
  const deviceQuery=returnToCheckout&&checkoutDevice?'device='+encodeURIComponent(checkoutDevice):'';
  const returnPath='/'+destination+(deviceQuery?'?'+deviceQuery:'');
  const checkoutQuery=destination==='account'?'':'?next='+destination+(deviceQuery?'&'+deviceQuery:'');
- return <section className="wrap section narrow">
- {form&&<><h1>{form.title}</h1>{(page==='login'||page==='register')&&returnToCheckout&&<p>Please log in or create an iNova Mobile account to complete your purchase.</p>}<FormBox action={page} fields={form.fields} label={form.label} extra={page==='register'&&checkoutQuery?{next:destination,device:checkoutDevice}:{}} onDone={result=>{if(page==='login'||(page==='register'&&result.signedIn==='yes'))window.location.assign(returnPath);else if(page==='reset-password')router.push('/account');}}/><div className="buttons form-status"><Link className="text-link" href={'/login'+checkoutQuery}>Sign in</Link><Link className="text-link" href={'/register'+checkoutQuery}>Create account</Link><Link className="text-link" href="/forgot-password">Forgot password</Link></div></>}
+ return <section className={form?"wrap section narrow customer-auth":"wrap section narrow"}>
+ {form&&<><h1>{form.title}</h1>{(page==='login'||page==='register')&&returnToCheckout&&<p>Please log in or create an iNova Mobile account to complete your purchase.</p>}<FormBox action={page} fields={form.fields} label={form.label} extra={page==='register'&&checkoutQuery?{next:destination,device:checkoutDevice}:{}} onDone={result=>{if(page==='login'||(page==='register'&&result.signedIn==='yes'))window.location.replace(returnPath);else if(page==='reset-password')router.push('/account');}}/><div className="buttons form-status"><Link className="text-link" href={'/login'+checkoutQuery}>Sign in</Link><Link className="text-link" href={'/register'+checkoutQuery}>Create account</Link><Link className="text-link" href="/forgot-password">Forgot password</Link></div></>}
  {page==='track'&&<><h1>Track your order</h1><p><Link className="text-link" href="/orders">Sign in to view your orders</Link> or use your private tracking key while signed in.</p><FormBox action="track" fields={[['token','Private tracking key','text']]} label="Track order" onDone={result=>setOrders([result.order as unknown as Order])}/></>}
  {page==='account'||page==='orders'?<><h1>{page==='account'?'My account':'My Orders'}</h1>{account?<><p>{account.full_name||account.email}</p><nav className="buttons account-links" aria-label="My account">{account.role==='admin'&&<Link className="button primary" href="/admin">Admin Dashboard</Link>}<Link className="text-link" href="/track">Track orders</Link><Link className="text-link" href="/help">Help Centre</Link><Link className="text-link" href="/forgot-password">Change password</Link>{page==='account'&&<a className="text-link" href="#address-book">Address book</a>}<Link className="text-link" href="/orders">Order history</Link><Link className="text-link" href="/wishlist">Wishlist</Link><button className="button outline" onClick={async()=>{try{await request('logout');router.push('/login');}catch(error){setStatus((error as Error).message);}}}>Sign out</button></nav>{page==='account'&&<><details><summary>Update personal information</summary><FormBox action="profile" fields={[['name','Full name','text'],['phone','Phone number','tel']]} label="Update profile"/></details><section id="address-book"><h2>Delivery addresses</h2>
  {savedAddresses.map(item=><details key={item.address_id}><summary>{item.street}, {item.city}{item.is_default?' (default)':''}</summary>
@@ -320,14 +368,13 @@ export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice}:
   {!activity.orderEmailAvailable&&<p className="notice">Order email is unavailable. Updates will appear here and in your account notifications.</p>}
   {activity.notifications.length>0&&<details><summary>Recent order notifications</summary>{activity.notifications.map(item=><p key={item.notification_id}><strong>{item.title}</strong> {item.message}</p>)}</details>}
   <label>Show orders<select value={orderFilter} onChange={event=>setOrderFilter(event.target.value)}>
-   <option value="all">All orders</option><option value="pending">Pending stock review</option><option value="approved">Approved</option>
+   <option value="all">All orders</option><option value="pending_payment">Awaiting payment</option>
    <option value="rejected">Rejected</option><option value="payment_confirmed">Paid</option><option value="payment_expired">Expired</option>
    <option value="cancelled">Cancelled</option>
   </select></label>
   {orders.length===0&&<p>You have no orders yet. <Link className="text-link" href="/shop">Shop iPhones</Link></p>}
  </>}
- {orders.filter(order=>page!=='orders'||orderFilter==='all'||(orderFilter==='approved'?order.approval_status==='approved':
-  orderFilter==='pending'?['pending_approval','under_review'].includes(order.order_status):order.order_status===orderFilter))
+ {orders.filter(order=>page!=='orders'||orderFilter==='all'||order.order_status===orderFilter)
  .map(order=><article className="panel confirmation-order" key={order.order_reference}>
   <h3>{order.order_reference}</h3>
   {order.created_at&&<p><time dateTime={order.created_at}>{new Date(order.created_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}</time></p>}
@@ -336,21 +383,27 @@ export function Customer({page,returnToCheckout,returnToPayment,checkoutDevice}:
    {order.delivery_fee_pending?<>Delivery fee to be confirmed<br/></>:order.delivery_fee!=null&&<>Delivery · {money(Number(order.delivery_fee))}<br/></>}
    {Number(order.discount_amount)>0&&<>Discount · {money(Number(order.discount_amount))}<br/></>}
    {order.delivery_fee_pending?'Current total before delivery':'Total'} · {money(Number(order.total_amount))}</p>
-  {order.order_status==='rejected'&&<p>Unfortunately, your requested iPhone is currently unavailable. Your order could not be approved. No payment has been taken. Please browse our available products or contact customer support. <Link className="text-link" href="/shop">Browse iPhones</Link></p>}
+  {order.order_status==='rejected'&&<p>This historical order was closed without payment. <Link className="text-link" href="/shop">Browse iPhones</Link></p>}
   {order.rejection_reason&&<p>{order.rejection_reason}</p>}
   {order.customer_message&&<p>{order.customer_message}</p>}
   {page==='orders'&&activity?.checkoutSchemaAvailable&&<CustomerOrderActions order={order} activity={activity} onCancelled={()=>{
    request('account').then(result=>{setOrders(result.orders);setActivity(result);}).catch(error=>setStatus(error.message));
   }}/>}
   <details><summary>Order timeline</summary><OrderTimeline order={order}/></details>
+  {page==='orders'&&Boolean(order.items?.length)&&order.payments?.some(payment=>['confirmed','refunded'].includes(payment.payment_status))&&
+   <button type="button" className="button outline" onClick={()=>downloadInvoice(order)}>Download invoice</button>}
   {order.payment_provider==='payfast_sandbox'&&<p className="notice">Payfast sandbox transaction</p>}
   {order.delivery_method==='collection'&&order.fulfilment_status==='ready_for_collection'&&activity?.collectionAddress&&<p>Collection address · {activity.collectionAddress}</p>}
  {order.tracking_number&&<p>Courier tracking · {order.tracking_number}</p>}
  {order.collection_address&&<p>Collection address · {order.collection_address}</p>}
  {order.payments?.filter(payment=>['confirmed','refunded'].includes(payment.payment_status)).map(payment=><details key={payment.transaction_reference}><summary>Payment receipt</summary><button className="button outline" onClick={()=>downloadReceipt(order.order_reference,payment)}>Download receipt</button><p>{money(Number(payment.amount))} · {payment.payment_status}<br/>Payfast reference {payment.transaction_reference}<br/>{new Date(payment.paid_at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})}</p></details>)}
  {order.items?.map(item=><details key={item.item_id}><summary>{item.product_name_snapshot} · Qty {item.quantity} · {money(Number(item.unit_price))}</summary><p>{item.product_details_snapshot.storage_capacity}GB · {item.product_details_snapshot.colour} · {item.product_details_snapshot.condition}</p>{['delivered','collected'].includes(order.fulfilment_status)&&<><FormBox action="review" fields={[['rating','Rating (1 to 5)','number'],['comment','Review','text']]} extra={{item:item.item_id}} label="Submit review"/><FormBox action="return" fields={[['reason','Return reason','text']]} extra={{item:item.item_id}} label="Request a return"/></>}</details>)}</article>)}
- {page.startsWith('payment-')&&<><CheckoutProgress step={5}/><h1>{{'payment-confirmation':'Payment status','payment-cancelled':'Payment cancelled','payment-failed':'Payment unsuccessful'}[page]}</h1>
- <p>{page==='payment-confirmation'?'Payfast is verifying your payment. Check My Orders for the latest status.':'Return to My Orders to check your order or try payment again before the deadline.'}</p>
+ {page.startsWith('payment-')&&<><CheckoutProgress step={5}/><h1>{payment?.status==='paid'?'Order confirmed':
+  payment?.attempt==='failed'?'Payment unsuccessful':payment?.attempt==='cancelled'?'Payment cancelled':'Payment status'}</h1>
+ {payment&&<p>Order <strong>{payment.reference}</strong> · {money(payment.total)}</p>}
+ <p role="status">{payment?.status==='paid'?'Your payment was verified and your order is confirmed.':
+  paymentError|| (payment&&payment.orderStatus!=='pending_payment'?labelStatus(payment.orderStatus):
+  page==='payment-confirmation'&&!payment?.attempt?'Waiting for Payfast to verify your payment.':'Open My Orders to check your status or retry before the payment deadline.')}</p>
  {token&&<div className="panel"><strong>Private tracking key</strong><p style={{overflowWrap:'anywhere'}}>{token}</p><Link className="text-link" href="/track">Track this order</Link></div>}<Link className="button primary" href="/orders">My Orders</Link></>}
  </section>;
 }

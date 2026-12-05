@@ -1,9 +1,61 @@
 'use client';
-import {useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {ResponsiveContainer,LineChart,Line,BarChart,Bar,XAxis,YAxis,Tooltip} from 'recharts';
 import {request} from './workflows';
+import Image from 'next/image';
 export type AdminRow=Record<string,string|number|boolean|null>;
+export type ProductImage={image_id:string;product_id:string;image_url:string;alt_text:string|null};
+function ProductPictures({products,images}:{products:AdminRow[];images:ProductImage[]}){
+ const router=useRouter();
+ const [product,setProduct]=useState('');
+ const [status,setStatus]=useState('');
+ const [busy,setBusy]=useState(false);
+ async function upload(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  const form=event.currentTarget;
+  setBusy(true);setStatus('');
+  try{
+   const response=await fetch('/api/admin/image',{method:'POST',body:new FormData(form)});
+   const result=await response.json();
+   setStatus(result.message??result.error);
+   if(response.ok){form.reset();router.refresh();}
+  }catch{setStatus('Upload failed.');}finally{setBusy(false);}
+ }
+ async function remove(image:ProductImage){
+  setBusy(true);setStatus('');
+  try{
+   const result=await request('admin-image-remove',{product:image.product_id,image:image.image_id});
+   setStatus(result.message);router.refresh();
+  }catch(error){setStatus((error as Error).message);}finally{setBusy(false);}
+ }
+ return <section><h3>Product pictures</h3>
+  <label>Product<select value={product} onChange={event=>{setProduct(event.target.value);setStatus('');}}>
+   <option value="">Choose a product</option>
+   {products.map(row=><option key={String(row.product_id)} value={String(row.product_id)}>{row.model_name}</option>)}
+  </select></label>
+  {product&&<><form className="panel" key={product} onSubmit={upload}>
+   <input type="hidden" name="product" value={product}/>
+   <label>Variant ID (optional)<input name="variant"/></label>
+   <label>Inventory device ID (optional)<input name="inventory"/></label>
+   <label>Image description (optional)<input name="alt" maxLength={200}/></label>
+   <label>Image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label>
+   <button className="button primary" disabled={busy}>Upload picture</button>
+  </form>
+  {images.filter(image=>image.product_id===product).map(image=><details key={image.image_id} className="panel">
+   <summary>{image.alt_text||'Product picture'}</summary>
+   <Image src={image.image_url} alt={image.alt_text??'Product picture'} width={140} height={140} unoptimized style={{objectFit:'contain'}}/>
+   <form onSubmit={upload}>
+    <input type="hidden" name="product" value={product}/>
+    <input type="hidden" name="replace" value={image.image_id}/>
+    <label>Replacement picture<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label>
+    <button className="button primary" disabled={busy}>Replace picture</button>
+   </form>
+   <button type="button" className="button outline" disabled={busy} onClick={()=>remove(image)}>Remove picture</button>
+  </details>)}</>}
+  <p role="status">{status}</p>
+ </section>;
+}
 type Field=[string,string,string?];
 function Edit({action,fields,record={},label,options={}}:{action:string;fields:Field[];record?:AdminRow;label:string;options?:Record<string,string[]>}){
  const router=useRouter();
@@ -29,8 +81,13 @@ function Table({rows}:{rows:AdminRow[]}){
  const keys=Object.keys(rows[0]??{});
  return rows.length?<div className="table-scroll"><table><thead><tr>{keys.map(key=><th key={key}>{key.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{rows.map((item,i)=><tr key={i}>{keys.map(key=><td key={key}>{String((key==='stock_status'?stockLabels[String(item[key])]??item[key]:item[key])??'—')}</td>)}</tr>)}</tbody></table></div>:<p>No records to display.</p>;
 }
-export function AdminPanel({active,rows,variants,categories=[],settings,sales,bestSellers,orderStatuses}:{active:string;rows:AdminRow[];variants:AdminRow[];categories?:AdminRow[];settings:Record<string,unknown>;sales:{day:string;revenue:number}[];bestSellers:{name:string;value:number}[];orderStatuses:{name:string;value:number}[]}){
+export function AdminPanel({active,rows,variants,categories=[],productImages=[],settings,sales,bestSellers,orderStatuses}:{active:string;rows:AdminRow[];variants:AdminRow[];categories?:AdminRow[];productImages?:ProductImage[];settings:Record<string,unknown>;sales:{day:string;revenue:number}[];bestSellers:{name:string;value:number}[];orderStatuses:{name:string;value:number}[]}){
  const router=useRouter();
+ useEffect(()=>{
+  if(!['dashboard','orders','notifications'].includes(active))return;
+  const timer=window.setInterval(()=>{if(!document.hidden)router.refresh();},45000);
+  return ()=>window.clearInterval(timer);
+ },[active,router]);
  const departmentFields:Field[]=categories.length?[[ 'product_type','Product type'],['category_id','Category ID (see Categories)'],['specifications','Specifications (one name: value per line)','textarea']]:[];
  const watchFields:Field[]=categories.length?[[ 'watch_case_size','Watch case size'],['connectivity','Connectivity'],['material','Material']]:[];
  const [stockStatus,setStockStatus]=useState('');
@@ -38,7 +95,7 @@ export function AdminPanel({active,rows,variants,categories=[],settings,sales,be
  const [start,setStart]=useState('');
  const [end,setEnd]=useState('');
  const [period,setPeriod]=useState('day');
- const [uploadStatus,setUploadStatus]=useState('');
+ const [signOutError,setSignOutError]=useState('');
  const filtered=sales.filter(row=>(!start||row.day>=start)&&(!end||row.day<=end));
  const grouped=new Map<string,number>();
  for(const row of filtered){
@@ -60,7 +117,7 @@ export function AdminPanel({active,rows,variants,categories=[],settings,sales,be
  </div>}
  {active==='products'&&<div className="split"><div><h3>Add product</h3><Edit action="product" fields={[...productFields,...departmentFields]} options={{...productOptions,product_type:['iphone','watch','accessory','bundle']}} record={{is_active:false,is_featured:false,is_new_arrival:false}} label="Add product"/>{rows.map(row=><details key={String(row.product_id)}><summary>Edit {row.model_name}</summary><Edit action="product" fields={[...productFields,...departmentFields]} options={{...productOptions,product_type:['iphone','watch','accessory','bundle']}} record={row} label="Save product"/></details>)}</div>
  <div><h3>Add variant</h3><Edit action="variant" fields={[...variantFields,...watchFields]} options={{condition:['Brand-new','Pre-owned']}} label="Add variant"/>{variants.map(row=><details key={String(row.variant_id)}><summary>Edit {row.sku}</summary><Edit action="variant" fields={[...variantFields,...watchFields]} options={{condition:['Brand-new','Pre-owned']}} record={row} label="Save variant"/></details>)}
- <h3>Upload product image</h3><form className="panel" onSubmit={async e=>{e.preventDefault();setUploadStatus('Uploading…');try{const response=await fetch('/api/admin/image',{method:'POST',body:new FormData(e.currentTarget)});const result=await response.json();setUploadStatus(result.message??result.error);if(response.ok)router.refresh();}catch{setUploadStatus('Upload failed.');}}}><label>Product ID<input name="product" required/></label><label>Variant ID (optional)<input name="variant"/></label><label>Inventory device ID (optional)<input name="inventory"/></label><label>Image description (optional)<input name="alt" maxLength={200}/></label><label>Image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required/></label><button className="button primary">Upload</button><p role="status">{uploadStatus}</p></form></div></div>}
+ <ProductPictures products={rows} images={productImages}/></div></div>}
  {active==='categories'&&<>
   <Edit action="category" fields={[[ 'category_name','Category name'],['slug','URL slug'],['description','Description','textarea'],['is_active','Active']]} options={{is_active:['true','false']}} record={{is_active:true}} label="Add category"/>
   {rows.map(row=><details key={String(row.category_id)}><summary>Edit {row.category_name}</summary>
@@ -85,6 +142,7 @@ export function AdminPanel({active,rows,variants,categories=[],settings,sales,be
  <p role="status">{displayedRows.length} of {rows.length} loaded devices shown</p>
  <details><summary>Add a device</summary><Edit action="stock" fields={stockFields} options={stockOptions} record={{stock_status:'unavailable'}} label="Add device"/></details>{displayedRows.filter(row=>!['reserved','sold'].includes(String(row.stock_status))).map(row=><details key={String(row.inventory_id)}><summary>Edit {row.sku}</summary><Edit action="stock" fields={stockFields.filter(([key])=>!['imei_number','serial_number','purchase_cost'].includes(key))} options={stockOptions} record={row} label="Save device"/></details>)}<details><summary>Find a variant ID</summary><Table rows={variants}/></details></>}
  {active==='orders'&&rows.filter(row=>row.order_status==='payment_confirmed').map(row=><details key={String(row.order_id)}><summary>Update {row.order_reference}</summary><Edit action="order" fields={[[ 'fulfilment_status','Fulfilment status'],['tracking_number','Courier tracking number']]} record={row} options={{fulfilment_status:['processing','packed','ready_for_collection','shipped','out_for_delivery','delivered','collected']}} label="Update order"/></details>)}
+ {active==='orders'&&rows.filter(row=>row.order_status==='pending_payment').map(row=><details key={String(row.order_id)}><summary>Cancel unpaid order {row.order_reference}</summary><p>Cancelling releases the reserved stock.</p><Edit action="cancel-unpaid-order" fields={[]} record={row} label="Cancel order"/></details>)}
  {active==='promotions'&&<><Edit action="promotion" fields={promotionFields} options={{discount_type:['percentage','fixed'],is_active:['true','false'],is_daily_deal:['true','false']}} record={{is_active:false,is_daily_deal:false}} label="Add promotion"/>{rows.map(row=><details key={String(row.promotion_id)}><summary>Edit {row.promotion_name}</summary><Edit action="promotion" fields={promotionFields} options={{discount_type:['percentage','fixed'],is_active:['true','false'],is_daily_deal:['true','false']}} record={{...row,end_date:String(row.end_date??'').slice(0,10)}} label="Save promotion"/>{typeof row.product_ids==='string'&&<Edit action="promotion-products" fields={[[ 'product_ids','Eligible product IDs, separated by commas (blank applies to all products)']]} record={row} label="Save eligible products"/>}</details>)}</>}
  {active==='reviews'&&rows.map(row=><details key={String(row.review_id)}><summary>Moderate review · {row.rating} stars</summary><p>{row.comment}</p><Edit action="review" fields={[[ 'moderation_status','Moderation status']]} record={row} options={{moderation_status:['pending','approved','rejected']}} label="Save decision"/></details>)}
  {active==='returns'&&rows.map(row=><details key={String(row.return_id)}><summary>Return · {row.reason}</summary><Edit action="return" fields={[[ 'return_status','Return status']]} record={row} options={{return_status:['requested','approved','rejected','received','closed']}} label="Save status"/><Edit action="refund" fields={[[ 'provider_reference','Confirmed provider refund reference'],['amount','Refund amount','number']]} record={{return_id:row.return_id}} label="Record refund"/></details>)}
@@ -99,6 +157,7 @@ export function AdminPanel({active,rows,variants,categories=[],settings,sales,be
   <Edit action="reconcile-payment" fields={[[ 'reference','Confirmed Payfast refund reference']]} record={{payment:row.payment_id}} label="Record refund"/>
  </details>)}
  {!['dashboard','reports','settings'].includes(active)&&<Table rows={displayedRows}/>}
- <button className="button outline load" onClick={async()=>{try{await request('logout');router.push('/login');}catch{setUploadStatus('Sign-out failed.');}}}>Sign out</button>
+ <button className="button outline load" onClick={async()=>{setSignOutError('');try{await request('logout');router.push('/login');}catch{setSignOutError('Sign-out failed.');}}}>Sign out</button>
+ {signOutError&&<p role="status">{signOutError}</p>}
  </>;
 }

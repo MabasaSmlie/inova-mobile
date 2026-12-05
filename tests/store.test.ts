@@ -6,9 +6,9 @@ import {parseCheckout,registration} from '../lib/validation.ts';
 
 const order={ids:['13-used'],name:'Test Buyer',email:'test@example.com',phone:'0712345678',method:'collection'};
 test('catalogue has two condition listings for each requested model',()=>{
- assert.equal(demoCatalogue.length,92);
- assert.equal(new Set(demoCatalogue.map(d=>d.id)).size,92);
- assert.equal(new Set(demoCatalogue.map(d=>d.model)).size,54);
+ assert.equal(demoCatalogue.length,99);
+ assert.equal(new Set(demoCatalogue.map(d=>d.id)).size,demoCatalogue.length);
+ assert.equal(new Set(demoCatalogue.map(d=>d.model)).size,60);
  assert.equal(demoCatalogue.filter(d=>d.product_type==='watch').length,24);
 });
 test('iPhone 13 pre-owned starts at R4,499 with the correct WhatsApp message',()=>{
@@ -45,7 +45,7 @@ test('tracking tokens are stored as reproducible SHA-256 digests',()=>{
 });
 
 test('public starting prices use the requested iPhone 11 prices without claiming stock',()=>{
- assert.equal(priceGuideCatalogue.find(device=>device.id==='11-used')?.price,2499);
+ assert.equal(priceGuideCatalogue.find(device=>device.id==='11-used')?.price,2999);
  assert.equal(priceGuideCatalogue.find(device=>device.id==='11-new')?.price,3999);
  assert.ok(priceGuideCatalogue.every(device=>!device.available&&device.battery===undefined));
 });

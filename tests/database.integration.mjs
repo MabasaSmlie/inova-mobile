@@ -17,7 +17,7 @@ try{
  create schema storage;
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
  `);
- for(const name of ['migrations/001_store.sql','migrations/002_admin.sql','migrations/003_rate_limits.sql','migrations/004_email.sql','migrations/005_customer_lists.sql','migrations/006_catalogue_signals.sql','migrations/007_promotion_products.sql','migrations/008_verified_checkout.sql','migrations/009_address_book.sql','migrations/010_order_history.sql','migrations/011_daily_deals.sql','migrations/012_order_approvals.sql','migrations/014_product_departments.sql','seed.sql']){
+ for(const name of ['migrations/001_store.sql','migrations/002_admin.sql','migrations/003_rate_limits.sql','migrations/004_email.sql','migrations/005_customer_lists.sql','migrations/006_catalogue_signals.sql','migrations/007_promotion_products.sql','migrations/008_verified_checkout.sql','migrations/009_address_book.sql','migrations/010_order_history.sql','migrations/011_daily_deals.sql','migrations/012_order_approvals.sql','migrations/014_product_departments.sql','migrations/017_electronics_catalogue.sql','migrations/020_catalogue_subcategories.sql','seed.sql']){
   await db.exec(await readFile('supabase/'+name,'utf8'));
  }
  await db.exec(`
@@ -127,7 +127,7 @@ try{
  assert.deepEqual(await payable(fresh),[]);
  assert.equal((await query("select stock_status from inventory where sku='TWO'"))[0].stock_status,'available');
  const [variant]=await query("select variant_id from product_variants where sku='DEV-11-USED'");
- const guide=await checkout(variant.variant_id,standard,'guide',true,2499).then(result=>readOrder(result.reference));
+ const guide=await checkout(variant.variant_id,standard,'guide',true,2999).then(result=>readOrder(result.reference));
  await assert.rejects(review(guide,'approve',[second.inventory_id]),/differs from the requested specifications or price/);
  assert.deepEqual(await payable(guide),[]);
  await query('select propose_order_offer($1,$2,$3,$4,$5)',[guide.order_id,admin.id,[second.inventory_id],'Offer an iPhone 13',null]);
@@ -159,6 +159,18 @@ try{
  assert.equal((await query("select count(*)::int n from audit_logs where entity_type='order_approval' and action='reject'"))[0].n,1);
  await db.exec(await readFile('supabase/migrations/013_automatic_checkout.sql','utf8'));
  await db.exec(await readFile('supabase/migrations/015_checkout_auth_permissions.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/018_retail_notifications.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/019_retail_dashboard.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/021_product_image_fingerprints.sql','utf8'));
+ const testFingerprint='a'.repeat(64);
+ await query("update product_images set content_sha256=$1 where product_id=(select product_id from products where slug='playstation-5')",[testFingerprint]);
+ await assert.rejects(query("update product_images set content_sha256=$1 where product_id=(select product_id from products where slug='playstation-4')",[testFingerprint]),/duplicate key/);
+ assert.equal((await query("select category_name from categories join products using(category_id) where products.slug='iphone-charger'"))[0].category_name,'Chargers');
+ assert.equal((await query("select price from product_variants where sku='DEV-PLAYSTATION-5'"))[0].price,'6999.00');
+ assert.equal((await query("select count(*)::int count from product_images join products using(product_id) where slug='playstation-5'"))[0].count,1);
+ await query('update auth.users set email_confirmed_at=now() where id=$1',[unverified.id]);
+ assert.equal((await query("select count(*)::int count from notifications where user_id=$1 and title='Welcome to iNova Mobile'",[unverified.id]))[0].count,1);
+ assert.ok((await query('select retail_sales_summary() summary'))[0].summary.counts.total_orders>0);
  const auto=(ids,expected,place=true,user=owner.id)=>query(
   'select start_stock_checkout($1,$2,$3,$4,$5,$6,$7,$8) result',
   [ids,standard,user,'auto-'+Math.random(),place,'payfast',expected,'website']).then(([row])=>row.result);
@@ -174,23 +186,30 @@ try{
  await query('select set_accessory_compatibility($1,$2)',[accessory.variant_id,['iPhone 13']]);
  assert.deepEqual((await query('select compatibility from public_catalogue where id=$1',[accessory.inventory_id]))[0].compatibility,['iPhone 13']);
  const mixed=[second.inventory_id,watch.inventory_id,accessory.inventory_id];
- assert.equal((await auto(mixed,null,false)).total,7527);
+ assert.equal((await auto(mixed,null,false)).total,7547);
  await assert.rejects(auto(mixed,1),/Review the updated order total/);
- const race=await Promise.allSettled([auto(mixed,7527),auto(mixed,7527,true,other.id)]);
+ const race=await Promise.allSettled([auto(mixed,7547),auto(mixed,7547,true,other.id)]);
  assert.equal(race.filter(result=>result.status==='fulfilled').length,1);
  const reserved=await readOrder(race.find(result=>result.status==='fulfilled').value.reference);
  assert.equal(reserved.approval_status,'automatic');
  assert.equal(reserved.order_status,'pending_payment');
- assert.equal((await payable(reserved))[0].total_amount,'7527.00');
+ assert.equal((await payable(reserved))[0].total_amount,'7547.00');
  assert.deepEqual(await payable(reserved,other.id),[]);
- await notify(reserved,'104','7527.00');
- await notify(reserved,'104','7527.00');
+ assert.equal((await query("select count(*)::int n from notifications where user_id is null and title='New iNova Mobile order' and message=$1",[reserved.order_reference]))[0].n,1);
+ await notify(reserved,'104','7547.00');
+ await notify(reserved,'104','7547.00');
  assert.equal((await query("select count(*)::int n from inventory where inventory_id=any($1) and stock_status='sold'",[mixed]))[0].n,3);
  assert.equal((await query('select count(*)::int n from payments where order_id=$1',[reserved.order_id]))[0].n,1);
  await query('insert into restock_requests(user_id,variant_id) values($1,$2)',[owner.id,accessory.variant_id]);
  await query('select receive_accessory_stock($1,3,10,2)',[accessory.variant_id]);
  const [quantities]=await query('select available_quantity,sold_quantity,low_stock_threshold from accessory_inventory where variant_id=$1',[accessory.variant_id]);
  assert.equal(Number(quantities.available_quantity),3);
+ const [availableAccessory]=await query("select inventory_id from inventory where variant_id=$1 and stock_status='available' limit 1",[accessory.variant_id]);
+ const cancellable=await auto([availableAccessory.inventory_id],49).then(result=>readOrder(result.reference));
+ await assert.rejects(query('select cancel_unpaid_order_as_admin($1,$2)',[cancellable.order_id,owner.id]),/Administrator access required/);
+ await query('select cancel_unpaid_order_as_admin($1,$2)',[cancellable.order_id,admin.id]);
+ assert.equal((await readOrder(cancellable.order_reference)).order_status,'cancelled');
+ assert.equal((await query('select stock_status from inventory where inventory_id=$1',[availableAccessory.inventory_id]))[0].stock_status,'available');
  assert.equal(Number(quantities.sold_quantity),1);
  assert.equal(quantities.low_stock_threshold,2);
  assert.equal((await query("select count(*)::int n from notifications where title='Back in stock' and user_id=$1",[owner.id]))[0].n,1);
@@ -213,5 +232,27 @@ try{
  assert.deepEqual(resolved,{status:'resolved',response:'Fixture reply'});
  await assert.rejects(query("select resolve_support_request($1,$2,'Repeated reply')",[ticket.request_id,admin.id]),/no longer open/);
  assert.equal((await query("select count(*)::int n from notifications where user_id=$1 and title='Support reply'",[owner.id]))[0].n,1);
- console.log('PostgreSQL mixed checkout, automatic reservation, inventory quantities, combos, ownership, expiry, and payment checks passed.');
+ await db.exec(await readFile('supabase/migrations/022_direct_payments.sql','utf8'));
+ const paymentDelivery={...standard,method:'delivery',address:{street:'1 Fixture Road',suburb:'Test',city:'Pretoria',province:'Gauteng',postal:'0002'}};
+ const payArgs=[[availableAccessory.inventory_id],paymentDelivery,owner.id,'stable-payment-attempt','payfast_sandbox',184];
+ await query('select merge_customer_lists($1,$2,$3)',[other.id,[availableAccessory.inventory_id],[]]);
+ const placed=await Promise.all([1,2].map(()=>query('select place_payment_order($1,$2,$3,$4,$5,$6) payment',payArgs)));
+ assert.deepEqual(placed[0],placed[1]);
+ const direct=await readOrder(placed[0][0].payment.reference);
+ assert.equal(direct.order_status,'pending_payment');
+ assert.equal((await query('select count(*)::int n from orders where tracking_token_hash=$1',[payArgs[3]]))[0].n,1);
+ assert.deepEqual((await query('select merge_customer_lists($1,$2,$3) lists',[other.id,[],[]]))[0].lists.cart,[availableAccessory.inventory_id]);
+ await assert.rejects(query("select update_fulfilment($1,'processing','')",[direct.order_id]),/Invalid fulfilment transition/);
+ await notify(direct,'105','184.00','FAILED','payfast_sandbox');
+ assert.equal((await readOrder(direct.order_reference)).order_status,'pending_payment');
+ assert.deepEqual(await query('select place_payment_order($1,$2,$3,$4,$5,$6) payment',payArgs),placed[0]);
+ await notify(direct,'106','184.00','COMPLETE','payfast_sandbox');
+ await notify(direct,'106','184.00','COMPLETE','payfast_sandbox');
+ assert.equal((await readOrder(direct.order_reference)).order_status,'payment_confirmed');
+ assert.equal((await query("select count(*)::int n from payments where order_id=$1 and payment_status='confirmed'",[direct.order_id]))[0].n,1);
+ for(const state of ['processing','packed','shipped','delivered'])
+  await query('select update_fulfilment($1,$2,$3)',[direct.order_id,state,'TRACK-TEST']);
+ assert.equal((await query('select fulfilment_status from orders where order_id=$1',[direct.order_id]))[0].fulfilment_status,'delivered');
+ await assert.rejects(query('select place_payment_order($1,$2,$3,$4,$5,$6) payment',payArgs),/no longer eligible/);
+ console.log('PostgreSQL checkout, reservation, idempotent retry, verified payment, fulfilment, ownership and expiry checks passed.');
 }finally{await db.close();}

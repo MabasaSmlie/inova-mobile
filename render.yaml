@@ -5,6 +5,7 @@ services:
     plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start -- --hostname 0.0.0.0
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: 22.23.5

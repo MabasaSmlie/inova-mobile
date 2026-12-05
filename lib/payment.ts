@@ -31,7 +31,8 @@ export function trackingHash(token:string){
 export function hostedCheckout(config:NonNullable<ReturnType<typeof paymentConfig>>,order:{reference:string;total:number;name:string;email:string}){
  const fields={
   merchant_id:config.merchant,merchant_key:config.key,
-  return_url:config.origin+'/payment-confirmation',cancel_url:config.origin+'/payment-cancelled',
+  return_url:config.origin+'/payment-confirmation?order='+encodeURIComponent(order.reference),
+  cancel_url:config.origin+'/payment-cancelled?order='+encodeURIComponent(order.reference),
   notify_url:config.origin+'/api/payfast/notify',name_first:order.name,email_address:order.email,
   m_payment_id:order.reference,amount:order.total.toFixed(2),item_name:'iNova Mobile '+order.reference
  };

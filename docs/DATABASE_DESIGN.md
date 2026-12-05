@@ -23,8 +23,8 @@ erDiagram
   promotions ||--o{ promotion_redemptions : tracks
 ```
 
-Migration 012 adds approval status, approval and rejection attribution, customer-visible messages, private notes, payment deadlines and reservation timestamps. Payment status is derived from the order state. Order lines retain their device and price snapshots. Their inventory foreign key is assigned only at approval.
+Migration 012 stores legacy review history. Migration 013 introduced automatic stock reservation and migration 022 retires the manual approval and offer functions. Payment status is derived from the order state. Order lines retain device and price snapshots, and the selected inventory units are assigned when the order is created.
 
-Order review decisions, revised offers and status transitions preserve the original order details and attribution. Customer account queries select only customer-visible fields. The transactional approval and payment functions own the reservation lifecycle. Expired reservations are released in batches, while a verified late payment is recorded for reconciliation.
+Historical orders and status transitions preserve the original order details and attribution. Customer account queries select only customer-visible fields. The payment-order function checks an attempt key so a retry can retrieve the same awaiting-payment order. Expired reservations are released in batches, while a verified late payment is recorded for reconciliation.
 
 Migration 013 preserves historical orders and replaces manual review with server-controlled stock reservation. Migration 014 adds categories, compatibility, restock subscriptions, and pre-packed product bundles. Accessory stock totals aggregate individually reservable units to reuse the atomic reservation and payment code for mixed orders.

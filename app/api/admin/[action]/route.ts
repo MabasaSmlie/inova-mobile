@@ -1,5 +1,6 @@
 import {NextResponse as Response} from 'next/server';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
+import sharp from 'sharp';
 import {z} from 'zod';
 import {adminUser,database} from '@/lib/server';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
@@ -22,6 +23,16 @@ const variant=z.object({variant_id:z.uuid().optional(),product_id:z.uuid(),sku:r
 const stock=z.object({inventory_id:z.uuid().optional(),variant_id:z.uuid(),sku:required,imei_number:required.or(z.literal('')).optional(),serial_number:required.or(z.literal('')).optional(),battery_health:nullableCount,condition_grade:optional.nullable().optional(),purchase_cost:nullableAmount,selling_price_override:nullableAmount,stock_status:z.enum(['available','unavailable'])});
 const promotion=z.object({promotion_id:z.uuid().optional(),promotion_name:required,discount_code:required.transform(v=>v.toUpperCase()),discount_type:z.enum(['percentage','fixed']),discount_value:amount,usage_limit:nullableCount,is_daily_deal:bool.optional(),end_date:z.union([z.literal(''),z.iso.date()]).transform(v=>v?v+'T21:59:59Z':null),is_active:bool});
 const error=(message:string,status=400)=>Response.json({error:message},{status});
+async function removeUnusedUpload(db:NonNullable<ReturnType<typeof database>>,productId:string,url:string){
+ const path=url.split('/').slice(-2).join('/');
+ const bucket=db.storage.from('product-images');
+ if(!path.startsWith(productId+'/')||!/^[-a-f0-9]+\/(?:[-a-f0-9]+)\.(?:jpeg|png|webp)$/.test(path)||bucket.getPublicUrl(path).data.publicUrl!==url)return;
+ const unused=await db.from('product_images').select('image_id').eq('image_url',url).limit(1);
+ if(!unused.error&&unused.data.length===0){
+  const result=await bucket.remove([path]);
+  if(result.error)console.warn('Product image storage cleanup failed',{productId});
+ }
+}
 export async function POST(request:Request,{params}:Props){
  if(isCrossOrigin(request))return error('Request origin rejected.',403);
  const user=await adminUser();
@@ -34,9 +45,12 @@ export async function POST(request:Request,{params}:Props){
    if(Number(request.headers.get('content-length')??0)>5000000)return error('Image exceeds the size limit.',413);
    const form=await request.formData();
    const productId=z.uuid().parse(form.get('product'));
-   const variantId=z.uuid().optional().parse(form.get('variant')||undefined);
-   const inventoryId=z.uuid().optional().parse(form.get('inventory')||undefined);
-   const alt=z.string().trim().max(200).parse(form.get('alt')??'');
+   const imageId=z.uuid().optional().parse(form.get('replace')||undefined);
+   const previous=imageId?(await db.from('product_images').select('image_url,variant_id,inventory_id,alt_text').eq('product_id',productId).eq('image_id',imageId).maybeSingle()).data:null;
+   if(imageId&&!previous)return error('Image could not be found.',404);
+   const variantId=previous?previous.variant_id??undefined:z.uuid().optional().parse(form.get('variant')||undefined);
+   const inventoryId=previous?previous.inventory_id??undefined:z.uuid().optional().parse(form.get('inventory')||undefined);
+   const alt=z.string().trim().max(200).parse(form.get('alt')??previous?.alt_text??'');
    let targetVariant=variantId;
    if(inventoryId){
     const {data}=await db.from('inventory').select('variant_id').eq('inventory_id',inventoryId).maybeSingle();
@@ -49,22 +63,42 @@ export async function POST(request:Request,{params}:Props){
    }
    const file=form.get('image');
    if(!(file instanceof File)||file.size<=12||file.size>4500000)return error('Choose an image under 4.5 MB.');
-   const bytes=Buffer.from(await file.arrayBuffer());
-   const format=bytes.subarray(0,3).equals(Buffer.from([255,216,255]))?'jpeg':bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'png':bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'webp':null;
-   if(!format)return error('Choose a JPEG, PNG or WebP image.');
-   const path=productId+'/'+randomUUID()+'.'+format;
+   let bytes:Buffer;
+   try{
+    const picture=sharp(Buffer.from(await file.arrayBuffer()),{limitInputPixels:32_000_000});
+    const info=await picture.metadata();
+    if(!['jpeg','png','webp'].includes(info.format)||Number(info.pages??1)>1)return error('Choose a still JPEG, PNG or WebP image.');
+    bytes=await picture.autoOrient().resize(1600,1600,{fit:'inside',withoutEnlargement:true}).webp({quality:86}).toBuffer();
+   }catch{return error('Image could not be decoded. Choose a valid JPEG, PNG or WebP under 32 megapixels.');}
+   const content_sha256=createHash('sha256').update(bytes).digest('hex');
+   const path=productId+'/'+randomUUID()+'.webp';
    const bucket=db.storage.from('product-images');
-   const upload=await bucket.upload(path,bytes,{contentType:'image/'+format});
+   const upload=await bucket.upload(path,bytes,{contentType:'image/webp',cacheControl:'31536000'});
    if(upload.error)return error('Storage upload failed.',503);
-   const {error:failure}=await db.from('product_images').insert({product_id:productId,variant_id:targetVariant,inventory_id:inventoryId,alt_text:alt||null,image_url:bucket.getPublicUrl(path).data.publicUrl});
-   if(failure){await bucket.remove([path]);return error('Could not attach image to product.');}
-   await db.from('audit_logs').insert({admin_id:user.id,action:'image_upload',entity_type:'products',entity_id:productId});
-   return Response.json({message:'Image uploaded.'});
+   const image_url=bucket.getPublicUrl(path).data.publicUrl;
+   const {error:failure}=imageId&&previous
+    ?await db.from('product_images').update({image_url,alt_text:alt||null,content_sha256}).eq('product_id',productId).eq('image_id',imageId).eq('image_url',previous.image_url).select('image_id').single()
+    :await db.from('product_images').insert({product_id:productId,variant_id:targetVariant,inventory_id:inventoryId,alt_text:alt||null,image_url,content_sha256});
+   if(failure){
+    await bucket.remove([path]);
+    return failure.code==='23505'?error('This picture has already been uploaded. Choose a different photo.',409):error('Could not attach image to product.',409);
+   }
+   if(previous)await removeUnusedUpload(db,productId,previous.image_url);
+   await db.from('audit_logs').insert({admin_id:user.id,action:previous?'image_replace':'image_upload',entity_type:'products',entity_id:productId});
+   return Response.json({message:previous?'Image replaced.':'Image uploaded.'});
   }
   if(!request.headers.get('content-type')?.startsWith('application/json'))return error('JSON required.',415);
   const body=await request.text();
   if(body.length>30000)return error('Request too large.',413);
   const values=JSON.parse(body);
+  if(action==='image-remove'){
+   const {product,image}=z.object({product:z.uuid(),image:z.uuid()}).parse(values);
+   const {data,error:failure}=await db.from('product_images').delete().eq('product_id',product).eq('image_id',image).select('image_url').single();
+   if(failure||!data)return error('Image could not be removed.',409);
+   await removeUnusedUpload(db,product,data.image_url);
+   await db.from('audit_logs').insert({admin_id:user.id,action:'image_remove',entity_type:'products',entity_id:product});
+   return Response.json({message:'Image removed.'});
+  }
   if(action==='reconcile-payment'){
    const refund=z.object({payment:z.uuid(),reference:required}).parse(values);
    const {error:failure}=await db.rpc('reconcile_order_refund',{p_payment:refund.payment,p_admin:user.id,p_reference:refund.reference});
@@ -117,6 +151,9 @@ export async function POST(request:Request,{params}:Props){
    entity=z.uuid().parse(values.order_id);
    const state=z.enum(['processing','packed','ready_for_collection','shipped','out_for_delivery','delivered','collected']).parse(values.fulfilment_status);
    result=await db.rpc('update_fulfilment',{p_order:entity,p_state:state,p_tracking:optional.parse(values.tracking_number)});
+  }else if(action==='cancel-unpaid-order'){
+   entity=z.uuid().parse(values.order_id);
+   result=await db.rpc('cancel_unpaid_order_as_admin',{p_order:entity,p_admin:user.id});
   }else if(action==='review'){
    entity=z.uuid().parse(values.review_id);
    result=await db.from('reviews').update({moderation_status:z.enum(['pending','approved','rejected']).parse(values.moderation_status)}).eq('review_id',entity);
