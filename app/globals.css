@@ -120,25 +120,41 @@ footer{margin-top:35px;padding-top:38px;background:#0b101a;color:#eaeff8}.footer
 .cart-sign-in h2{padding-right:24px}
 .cart-sign-in form>.button{width:100%}
 .cart-sign-in-close{position:absolute;right:12px;top:12px}
-.checkout-review{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:22px;align-items:start}
-.checkout-details{display:grid;gap:14px}
-.checkout-details>.checkout-progress{margin:0}
-.checkout-review .panel,.checkout-summary{background:var(--card)}
+.checkout-header{background:var(--paper);border-bottom:1px solid var(--line)}
+.checkout-header .wrap{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.retail-store .checkout-page{padding-block:clamp(24px,4vw,52px);min-height:65vh}
+.checkout-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.checkout-heading h1{font-size:clamp(1.75rem,3vw,2.4rem);margin:0}
+.checkout-review{display:grid;grid-template-columns:minmax(0,2fr) minmax(285px,1fr);gap:22px;align-items:start}
+.checkout-details,.checkout-review .checkout-summary{display:grid;gap:14px;min-width:0}
+.checkout-review .panel{background:var(--card);border-radius:12px;padding:clamp(16px,2.1vw,28px);box-shadow:0 2px 6px #091d320a}
 .checkout-review h2,.checkout-summary h2{font-size:1.25rem}
 .checkout-summary{position:sticky;top:132px}
-.checkout-items .bag-row{align-items:flex-start}
+.checkout-review .checkout-summary{top:18px}
+.checkout-review .panel h2{font-size:1.2rem;margin:0 0 14px}
+.checkout-stock p{margin:0;color:var(--muted)}
+.checkout-totals dd{text-align:right}
+.checkout-totals>div:last-child{margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}
+.checkout-totals>div:last-child dd{color:var(--link);font-size:1.2rem}
+.checkout-item-details>summary{cursor:pointer;font-weight:750}
+.checkout-items .bag-row{align-items:center}
+.checkout-items .bag-row:last-child{padding-bottom:0;border-bottom:0}
 .bag-quantity{margin:6px 0}
 .bag-quantity .button{min-height:32px;min-width:32px;padding:3px 8px}
 .fulfilment-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fulfilment-choices legend{font-weight:750;margin-bottom:12px}
-.fulfilment-choice{margin:0;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.fulfilment-choice{margin:0;display:flex;align-items:center;gap:10px;min-height:72px;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer}
 .fulfilment-choice:has(input:checked){border-color:var(--link);background:var(--soft)}
 .fulfilment-choice:has(input:disabled){opacity:.65;cursor:default}
-.fulfilment-choice svg{flex-shrink:0;color:var(--link)}
+.fulfilment-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:var(--soft);color:var(--link)}
 .fulfilment-choice small{display:block;color:var(--muted);font-weight:450}
 @media(max-width:780px){
  .checkout-review{grid-template-columns:minmax(0,1fr)}
  .checkout-summary{position:static}
+}
+@media(max-width:460px){
+ .checkout-header .wrap{min-height:62px}
+ .fulfilment-choices{grid-template-columns:1fr}
 }
 .retail-store .card{border-radius:9px;display:flex;flex-direction:column}
 .retail-store .card-media{flex-shrink:0;height:clamp(165px,16vw,225px)}

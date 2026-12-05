@@ -7,7 +7,7 @@ import {shoppingDepartments} from '@/lib/catalog';
 import {paymentConfig} from '@/lib/payment';
 export const dynamic='force-dynamic';
 const pages=['shop','brand-new','pre-owned','offers','daily-deals','new-arrivals','help','compare','wishlist','cart','checkout','payment-confirmation','payment-cancelled','payment-failed','pay-order','track','login','register','forgot-password','reset-password','account','orders','about','contact','faq','privacy','terms','returns','warranty'];
-type Props={params:Promise<{path?:string[]}>;searchParams:Promise<{device?:string|string[]}>};
+type Props={params:Promise<{path?:string[]}>;searchParams:Promise<{device?:string|string[];review?:string|string[]}>};
 export async function generateMetadata({params}:Props):Promise<Metadata>{
  const [page,slug]=(await params).path ?? [];
  if(page==='product' && slug) return {title:slug.replaceAll('-',' ').replace('iphone','iPhone')};

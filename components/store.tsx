@@ -193,12 +193,17 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
   </article>)}</div>;
  }
  return <div className="retail-store">
+  {page==='checkout'?<header className="checkout-header"><div className="wrap">
+   <Link href="/" className="logo"><span className="logo-mark"><Smartphone size={20}/></span><span>iNova <b>Mobile</b></span></Link>
+   <Link className="text-link" href="/help">Help Centre</Link>
+  </div></header>:<>
   <div className="announcement"><span className="signal"/>{settings.announcement||'Premium iPhones. Smart Prices.'}<span className="announce-divider"/><a href={whatsapp()}>Chat with us on WhatsApp</a></div>
   <header className="header"><div className="wrap header-inner">
    <Link href="/" className="logo"><span className="logo-mark"><Smartphone size={20}/></span><span>iNova <b>Mobile</b></span></Link>
    <form action="/shop" className="retail-search" role="search"><input type="search" name="q" list="search-models" aria-label="Search products" placeholder="Search phones, watches and accessories" defaultValue={query.get('q')??''}/><button className="icon" type="submit" aria-label="Search"><Search size={20}/></button><datalist id="search-models">{[...new Set(products.map(device=>device.model))].map(model=><option value={model} key={model}/>)}</datalist></form>
    <div className="actions"><div className="retail-account-links"><Link href="/login">Log in</Link><Link href="/register">Register</Link><Link href="/account">My Account</Link><Link href="/orders">My Orders</Link></div><Link href="/wishlist" className="icon optional" aria-label="Wishlist"><Heart size={20}/></Link><Link href="/cart" className="icon bag" aria-label="Shopping bag"><ShoppingBag size={20}/><span>{cart.length}</span></Link><button className="icon" aria-label="Toggle colour theme" onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><button className="icon menu-button" aria-label="Toggle menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>
   </div><nav className={menu?'wrap nav retail-nav open':'wrap nav retail-nav'} aria-label="Main navigation">{nav.map(([label,href])=><Link className={href==='/'+page?'active':''} key={href} href={href} onClick={()=>setMenu(false)}>{label}</Link>)}<div className="mobile-account-links"><Link href="/login">Log in</Link><Link href="/register">Register</Link><Link href="/account">My Account</Link><Link href="/orders">My Orders</Link><Link href="/wishlist">Wishlist</Link></div></nav></header>
+  </>}
   <main>
    {page==='home'&&<>
     <div className="wrap storefront-lead">
@@ -282,27 +287,37 @@ export default function Store({page,slug,products,demo,priceGuide,connected,cart
      {guideItems.length>0&&<p className="notice">{purchasable.length?'Items awaiting stock confirmation will stay in your bag.':'You can review these items at checkout. Payment requires confirmed stock.'}</p>}
      {purchasable.length>0&&<p className="muted">Delivery and discounts are calculated at checkout.</p>}
     </aside></div>:<div className="empty">{checkoutDevice?'This phone is currently unavailable. ':'Your bag is empty. '}<Link href="/shop">Shop iPhones</Link></div>}{page==='cart'&&later.some(id=>products.some(p=>p.id===id))&&<section><h2>Saved for later</h2>{products.filter(p=>later.includes(p.id)).map(p=><div className="bag-row" key={p.id}><span>{p.model} · {p.condition}</span><button className="button outline" disabled={!canAdd(p)} onClick={async()=>{if(await changeList('cart',p.id,true))setLater(items=>items.filter(id=>id!==p.id));}}>Add to bag</button><button className="button outline" onClick={()=>setLater(items=>items.filter(id=>id!==p.id))}>Remove</button></div>)}</section>}</section>}
-   {page==='checkout'&&<section className="wrap section">
-    <div className="section-top"><h1>Checkout</h1><Link className="text-link" href="/cart">Back to bag</Link></div>
+   {page==='checkout'&&<section className="wrap section checkout-page">
+    <div className="checkout-heading"><h1>Checkout</h1><Link className="text-link" href="/cart">Back to bag</Link></div>
     {!stockReview&&selected.length&&connected?<Checkout ids={selected.map(p=>p.id)} subtotal={subtotal} settings={settings} paymentAvailable={paymentAvailable}
      items={<div className="checkout-items">{[...bagGroups.values()].map(([p,...units])=><div key={p.id} className="bag-row">
       <div className="bag-photo"><Photo p={p} demo={demo}/></div><div><strong>{p.model}</strong><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small><small>Qty {units.length+1}</small></div>
       <strong>{money(p.price*(units.length+1))}</strong>
      </div>)}</div>}/>
-    :guideItems.length>0?<div className="shopping-bag-layout">
-     <section className="panel shopping-bag-items">
+    :guideItems.length>0?<div className="checkout-review">
+     <div className="checkout-details">
+      <section className="panel checkout-stock">
+       <h2>Delivery or collection</h2>
+       <p>Choose how to receive your order once you add an in-stock item to your bag.</p>
+      </section>
+      <section className="panel checkout-items">
       <h2>Review your items</h2>
       {guideItems.map(p=><div className="bag-row" key={p.id}>
        <div className="bag-photo"><Photo p={p} demo={demo}/></div>
        <div><Link className="text-link" href={'/product/'+p.slug}>{p.model}</Link><small>{[deviceOptions(p),p.condition].filter(Boolean).join(' · ')}</small><small>Stock to be confirmed</small></div>
        <strong>{money(p.price)}</strong>
       </div>)}
-     </section>
-     <aside className="panel checkout-summary shopping-bag-summary">
-      <h2>Payment</h2>
-      <dl><div><dt>Estimated subtotal</dt><dd>{money(guideItems.reduce((sum,p)=>sum+p.price,0))}</dd></div></dl>
-      <p className="notice">Payment becomes available after you add an in-stock item to your bag.</p>
-      <Link className="button outline full" href="/help">Contact the store about stock</Link>
+      </section>
+     </div>
+     <aside className="checkout-summary" aria-label="Order summary">
+      <section className="panel">
+       <h2>Order summary</h2>
+       <dl className="specs checkout-totals">
+        <div><dt>Items awaiting stock confirmation</dt><dd>{guideItems.length}</dd></div>
+        <div><dt>Estimated subtotal</dt><dd><strong>{money(guideItems.reduce((sum,p)=>sum+p.price,0))}</strong></dd></div>
+       </dl>
+       <Link className="button primary full" href="/help">Contact the store about stock</Link>
+      </section>
      </aside>
     </div>:<div className="empty">{selected.length?'Checkout is currently unavailable.':'There are no available items to check out.'} <Link href="/shop">Continue shopping</Link></div>}
    </section>}

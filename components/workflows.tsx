@@ -142,14 +142,13 @@ export function Checkout({ids,subtotal,settings,paymentAvailable,items}:{ids:str
  </section>;
  return <form className="checkout-review" method="post" onSubmit={submit} onChange={()=>{setQuote(null);setMessage('');}}>
  <div className="checkout-details">
- <CheckoutProgress step={quote?3:method==='delivery'?2:1}/>
  <section className="panel"><fieldset disabled={busy} className="fulfilment-choices">
-  <legend>How would you like to receive your order?</legend>
+  <legend>Delivery method</legend>
   {[{id:'delivery',label:'Delivery',Icon:Truck,enabled:settings.delivery_fee!=null},
     {id:'collection',label:'Collection',Icon:PackageCheck,enabled:Boolean(settings.collection_address)}].map(({id,label,Icon,enabled})=>
    <label key={id} className="fulfilment-choice">
     <input type="radio" name="fulfilment" value={id} checked={method===id} disabled={!enabled} onChange={()=>setMethod(id)}/>
-    <Icon size={22}/><span><strong>{label}</strong><small>{enabled?id==='delivery'?money(settings.delivery_fee!):'Collect from iNova Mobile':'Currently unavailable'}</small></span>
+    <span className="fulfilment-icon"><Icon size={22}/></span><span><strong>{label}</strong><small>{enabled?id==='delivery'?money(settings.delivery_fee!):'Collect from iNova Mobile':'Currently unavailable'}</small></span>
    </label>)}
  </fieldset></section>
  <section className="panel"><h2>{method==='delivery'?'Delivery and contact details':'Collection and contact details'}</h2>
@@ -160,18 +159,18 @@ export function Checkout({ids,subtotal,settings,paymentAvailable,items}:{ids:str
  <div key={selectedAddress}>{address.map(([name,title,type])=><label key={name}>{title}{name==='province'?<select name={name} defaultValue={savedAddress?.province??''} required><option value="">Select province</option>{provinces.map(province=><option key={province}>{province}</option>)}</select>:<input name={name} type={type} defaultValue={savedAddress?.[name as keyof SavedAddress]?.toString()??''} required={!['unit','delivery_instructions','reference'].includes(name)}/>}</label>)}</div>
  </>}
  {method==='collection'&&settings.collection_address&&<p>{settings.collection_address}</p>}
- {available&&(method==='delivery'?settings.delivery_estimate:settings.collection_estimate)&&
-  <p><strong>{method==='delivery'?'Estimated delivery':'Estimated collection'} </strong>{method==='delivery'?settings.delivery_estimate:settings.collection_estimate}</p>}
  </fieldset>
  </section>
- <section className="panel"><h2>Payment</h2><p>Choose an available payment method and enter your payment details on Payfast.</p>
+ {available&&(method==='delivery'?settings.delivery_estimate:settings.collection_estimate)&&
+  <section className="panel checkout-stock"><h2>{method==='delivery'?'Estimated delivery':'Estimated collection'}</h2><p>{method==='delivery'?settings.delivery_estimate:settings.collection_estimate}</p></section>}
+ <section className="panel">
   <details><summary>Discount code or order notes</summary><label>Discount code (optional)<input name="code" maxLength={40} autoComplete="off" placeholder="Store promo code" disabled={busy}/></label><label>Order notes<textarea name="notes" maxLength={500} disabled={busy}/></label></details>
  </section>
  </div>
- <aside className="panel checkout-summary" aria-label="Order summary">
+ <aside className="checkout-summary" aria-label="Order summary">
+ <section className="panel">
   <h2>Order summary</h2>
-  {items}
-  <dl className="specs">
+  <dl className="specs checkout-totals">
    <div><dt>Subtotal</dt><dd>{money(quote?.subtotal??subtotal)}</dd></div>
    <div><dt>{method==='collection'?'Collection':'Delivery'}</dt><dd>{available?money(quote?.fee??(method==='delivery'?settings.delivery_fee??0:0)):'Unavailable'}</dd></div>
    {!!quote?.discount&&<div><dt>Discount</dt><dd>−{money(quote.discount)}</dd></div>}
@@ -181,6 +180,11 @@ export function Checkout({ids,subtotal,settings,paymentAvailable,items}:{ids:str
   {!paymentAvailable&&<p className="notice">Online payments are currently unavailable.</p>}
   <button className="button primary full" disabled={busy||!available||!paymentAvailable}>{busy?'Placing order…':'Place order and pay'}</button>
   {message&&<p role="status" className="form-status">{message}</p>}
+ </section>
+ <details className="panel checkout-item-details" open>
+  <summary>{method==='delivery'?'Items for delivery':'Items for collection'}</summary>
+  {items}
+ </details>
  </aside></form>;
 }
 const forms:Record<string,{title:string;fields:Fields;label:string}>={
