@@ -13,7 +13,7 @@ The Blueprint uses a free Render web service. Keep Payfast credentials in Render
 
 1. Configure the sandbox merchant ID, merchant key and passphrase. Set `PAYFAST_MODE=sandbox`.
 2. Configure `PAYFAST_TRUSTED_IP_HEADER` for the single client IP header that your trusted ingress overwrites. Verify the hosting platform's documented handling of that header and the actual Payfast notification source in staging.
-3. Configure at least one fulfilment method and add staging stock. Open checkout, review the total, and pay on the official Payfast sandbox page. The notification endpoint is `/api/payfast/notify`.
+3. Configure at least one fulfilment method, add staging stock, and place an unpaid order from a verified customer account. Checkout reserves available stock and sends the customer to Payfast immediately. My Orders offers payment retry until the reservation expires. The Payfast notification endpoint is `/api/payfast/notify`.
 4. Verify amount, merchant, signature, IP validation, the provider's server validation response, order status, and allocation. Replaying the verified event must leave the original result unchanged. Test cancellation, out-of-stock, and an expired reservation.
 
 ## Live checkout
@@ -24,4 +24,12 @@ Live customer payments go to the Payfast merchant account configured for the sto
 
 ## Order emails
 
-Set the Resend API key, verified sender, optional merchant notification address and a strong independent dispatch secret using the email variables in `.env.example`. Configure a scheduler to call `POST /api/notifications/dispatch` every few minutes with `Authorization: Bearer <dispatch secret>`. Live order and payment events are queued in the same database transaction as the update. Pending mail retries for up to 23 hours. Review unsent records in the email outbox. Supabase Auth manages its own verification and reset email configuration. [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys)
+Set a strong independent dispatch secret and schedule `POST /api/notifications/dispatch` every five minutes with `Authorization: Bearer <dispatch secret>`. This runs deadline maintenance even when email delivery is disabled. Migration 012 also registers a five-minute database job when Supabase Cron is enabled. If you enable Supabase Cron after applying the migration, schedule `select public.maintain_order_deadlines()` for every five minutes in Supabase Cron.
+
+Set the Resend API key, verified sender, and optional merchant notification address to send the queued order emails. Order and payment events are queued in the same transaction as the status update. Review unsent records in the email outbox. Transactional order email and Supabase Auth verification use separate configuration. [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
+## Vercel deployment
+
+Import the GitHub repository as a Next.js project and use the same Supabase and Payfast variables as the local application. Set the public site URL to the deployed HTTPS domain and allow its Auth callback in Supabase. Configure the payment notification endpoint at /api/payfast/notify. Use Supabase Cron or an authenticated external scheduler for deadline maintenance and order emails. Test with a sandbox merchant before enabling live payments.
+
+Apply migrations through 016. Migration 016 enables Help Centre requests and the administrator support inbox. Under Website Settings, enter the real delivery or collection estimate alongside the fee or address.

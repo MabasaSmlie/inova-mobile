@@ -14,4 +14,13 @@ flowchart LR
   I --> P
 ```
 
-Checkout calculates prices and promotions in PostgreSQL, locks selected inventory, and generates an order reference and tracking credential. Verified notifications allocate reserved stock or flag a late payment for review. Admin status changes and refund records use database functions. Provider handoffs remain disabled without the necessary configuration.
+PostgreSQL verifies stock, snapshots the price, and reserves published inventory atomically.
+
+
+Checkout returns a signed Payfast handoff after stock reservation. The server validates the account and the database checks ownership, reservation and deadline. Verified provider notifications sell the reserved device or flag the transaction for reconciliation. The deadline job releases expired reservations and queues reminders. In-app notifications work independently of the email sender.
+
+## Final checkout and mixed catalogue
+
+Migrations 013 and 014 replace manual review for new purchases, add departments and accessory compatibility, and preserve historical decisions and payments. Customers must verify their email before placing an order. Checkout locks and reserves published stock using the configured fee and price. It sends the customer to hosted Payfast and releases unpaid stock when the reservation expires. Staff process the verified paid order.
+
+Configure delivery fees and a real collection location as applicable. Proposed prices are seeded on hidden products. Publish only owner-approved prices and verified stock.

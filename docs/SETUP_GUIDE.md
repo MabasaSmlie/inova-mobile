@@ -9,4 +9,10 @@
 
 If PowerShell rejects `npm.ps1`, use `npm.cmd`. If a configured catalogue fails to load, check migration order and service-role configuration. Hosted payment checkout requires HTTPS and intentionally does not operate on localhost.
 
-Keep Confirm email enabled in Supabase Auth and configure SMTP for customer verification and password reset. Storefront checkout requires a verified account. Assisted payment links require a verified account with the matching customer email. Configure the approved Terms and Privacy Policy before enabling public registration.
+In Supabase Auth, allow new users to sign up, keep Confirm email enabled, and configure a custom SMTP provider for customer verification and password reset. Supabase's built-in sender only sends to project team members. Verify registration with an address outside the project team before opening the store.
+
+For payments, deploy the app at a public HTTPS address and set `NEXT_PUBLIC_SITE_URL` to that address. Set the Payfast mode, merchant ID, merchant key, passphrase, and a trusted client IP header supplied by your hosting proxy. Start with sandbox mode. After completing a sandbox order, sign in at `/admin/payments` and match the Payfast transaction to its order reference and customer. Set `PAYFAST_LIVE_ENABLED=true` when switching to live merchant credentials.
+
+Apply every migration through 014. Load the seed SQL for proposed hidden listings. Approve prices and enter actual stock before publishing. Configure a delivery fee or collection address before accepting orders.
+
+Storefront checkout requires a verified account. Customers pay immediately on Payfast and can retry in My Orders while their reservation is active. Configure the approved Terms and Privacy Policy before enabling public registration.

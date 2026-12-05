@@ -28,25 +28,28 @@ try{
  assert.equal(await page.locator('.card').count(),1);
  await page.getByRole('link',{name:'View iPhone 13',exact:true}).click();
  await page.getByText('90%',{exact:true}).waitFor();
- const option=page.getByRole('combobox',{name:'Device option'});
+ const option=page.getByRole('combobox',{name:'Product option'});
  await option.selectOption('13-new');
- await page.getByText('R6,499',{exact:true}).waitFor();
+ await page.getByText('R5,999',{exact:true}).waitFor();
  await option.selectOption('13-used');
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('button',{name:'Compare',exact:true}).click();
  await page.locator('.detail').getByRole('button',{name:'Add to Bag',exact:true}).click();
- const enquiry=await page.getByRole('link',{name:'Enquire via WhatsApp'}).getAttribute('href');
+ const enquiry=await page.getByRole('link',{name:'WhatsApp enquiry'}).getAttribute('href');
  assert.match(new URL(enquiry).searchParams.get('text'),/Midnight[\s\S]*R4,499/);
  await page.goto(origin+'/compare');
  await page.getByRole('table').getByText('iPhone 13').waitFor();
  await page.goto(origin+'/wishlist');
  await page.getByRole('link',{name:'iPhone 13',exact:true}).waitFor();
  await page.goto(origin+'/cart');
- await page.getByRole('link',{name:'Proceed to checkout'}).click();
- await page.getByText('Please log in or create an iNova Mobile account to complete your purchase.').waitFor();
- assert.equal(new URL(page.url()).pathname,'/login');
- assert.equal(new URL(page.url()).searchParams.get('next'),'checkout');
- await page.getByRole('link',{name:'Create account',exact:true}).click();
+ await page.getByRole('button',{name:'Proceed to checkout'}).click();
+ const cartSignIn=page.getByRole('dialog',{name:'Sign in to checkout'});
+ await cartSignIn.waitFor();
+ assert.equal(new URL(page.url()).pathname,'/cart');
+ await page.keyboard.press('Escape');
+ await cartSignIn.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Proceed to checkout'}).click();
+ await cartSignIn.getByRole('link',{name:'Create account',exact:true}).click();
  await page.getByRole('heading',{name:'Create an account'}).waitFor();
  await page.getByLabel('First name').waitFor();
  await page.getByLabel('Confirm password').waitFor();
@@ -56,7 +59,7 @@ try{
  const registration=await page.request.post(origin+'/api/store/register',{data:{}});
  assert.equal(registration.status(),503);
  assert.match((await registration.json()).error,/Customer accounts are temporarily unavailable/);
- for(const action of ['quote','checkout','resume-payment','track']){
+ for(const action of ['quote','checkout','pay-order','cancel-order','track']){
   const response=await page.request.post(origin+'/api/store/'+action,{data:{}});
   assert.equal(response.status(),401);
   assert.equal((await response.json()).error,'Please log in or create an iNova Mobile account to complete your purchase.');
@@ -72,20 +75,22 @@ try{
  await page.goto(origin+'/demo-checkout');
  await page.getByRole('heading',{name:'Sign in'}).waitFor();
  assert.equal(new URL(page.url()).pathname,'/login');
- for(const action of ['demo-quote','demo-checkout']){
+ for(const action of ['demo-quote','demo-checkout','resume-payment','order-request','accept-offer']){
   const disabled=await page.request.post(origin+'/api/store/'+action,{data:{}});
   assert.equal(disabled.status(),404);
  }
  const forbidden=await page.request.post(origin+'/api/admin/product',{data:{}});
  assert.equal(forbidden.status(),403);
+ const forbiddenApproval=await page.request.post(origin+'/api/admin/order-approval',{data:{}});
+ assert.equal(forbiddenApproval.status(),403);
  await page.goto(origin+'/absent-page');
  await page.getByRole('heading',{name:'Page not found'}).waitFor();
  assert.deepEqual(failures,[]);
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await mobile.goto(origin);
  await mobile.getByRole('button',{name:'Toggle menu'}).click();
- await mobile.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Pre-Owned',exact:true}).click();
- await mobile.getByRole('heading',{name:'Pre-Owned iPhones',exact:true}).waitFor();
+ await mobile.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Apple Watches',exact:true}).click();
+ await mobile.getByRole('heading',{name:'Apple Watches',exact:true}).waitFor();
  await mobile.getByRole('button',{name:'Filters',exact:true}).click();
  assert.equal(await mobile.getByRole('combobox',{name:'Model',exact:true}).isVisible(),true);
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

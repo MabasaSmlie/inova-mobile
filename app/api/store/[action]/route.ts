@@ -2,14 +2,14 @@ import {NextResponse as Response} from 'next/server';
 import {randomBytes} from 'node:crypto';
 import {z} from 'zod';
 import {auth,currentUser,database} from '@/lib/server';
-import {accountPassword,credentials,email,parseCheckout,phone,registration,savedAddress} from '@/lib/validation';
+import {accountPassword,checkoutDeviceId,credentials,email,parseCheckout,phone,registration,savedAddress} from '@/lib/validation';
 import {paymentConfig,hostedCheckout,trackingHash} from '@/lib/payment';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
 type Props={params:Promise<{action:string}>};
-const actions=new Set(['quote','checkout','newsletter','resume-payment','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
+const actions=new Set(['quote','checkout','pay-order','cancel-order','support','support-request','restock','newsletter','track','login','owner-login','register','forgot-password','reset-password','account','marketing-preference','profile','address','remove-address','default-address','review','return','lists','list-change','logout']);
 const json=Response.json;
 const error=(message:string,status=400)=>json({error:message},{status});
-const selectOrder='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at';
+const selectOrder='order_reference,order_status,approval_status,payment_status,payment_deadline,customer_message,rejection_reason,delivery_fee,delivery_fee_pending,subtotal,discount_amount,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at';
 const trackingSelect='order_reference,order_status,fulfilment_status,tracking_number,total_amount,delivery_method,payment_provider,created_at,history:order_status_history(status,occurred_at)';
 export async function POST(request:Request,{params}:Props){
  const {action}=await params;
@@ -25,7 +25,7 @@ export async function POST(request:Request,{params}:Props){
   const subject=action==='owner-login'?adminUsername:typeof body?.email==='string'&&body.email.length<255?body.email:undefined;
   if(!await allowRequest(request,action,subject))
    return error('Too many requests. Try again shortly.',429);
-  const privateOrderAction=['quote','checkout','resume-payment','track'].includes(action);
+  const privateOrderAction=['quote','checkout','track','pay-order','cancel-order'].includes(action);
   const orderUser=privateOrderAction?await currentUser():null;
   if(privateOrderAction&&!orderUser)return error('Please log in or create an iNova Mobile account to complete your purchase.',401);
   if(orderUser&&!orderUser.email_confirmed_at)return error('Verify your email address before continuing.',403);
@@ -34,13 +34,21 @@ export async function POST(request:Request,{params}:Props){
    if(!user?.email_confirmed_at)return error('Verify your email address before continuing.',403);
    const order=parseCheckout(body);
    const config=paymentConfig();
-   if(!db||(!config&&action==='checkout'))return error('Online checkout is currently unavailable.',503);
-   if(order.ids.some(id=>!z.uuid().safeParse(id).success))return error('Invalid device selection.');
+   if(!db||action==='checkout'&&!config)return error('Online checkout is currently unavailable.',503);
+   order.email=user.email?.toLowerCase()??order.email;
+   const ids=z.array(z.uuid()).parse(order.ids);
+   await db.rpc('maintain_order_deadlines');
    const token=randomBytes(32).toString('base64url');
-   const {data,error:failure}=await db.rpc('checkout_devices',{p_ids:order.ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_reserve:action==='checkout',p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:action==='checkout'?z.number().positive().parse(body.expected):null,p_source:'website'});
-   if(failure){const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total'];return error(allowed.includes(failure.message)?failure.message:'Could not create the order. Please try again.',409);}
+   const {data,error:failure}=await db.rpc('start_stock_checkout',{p_ids:ids,p_customer:order,p_user:user.id,p_token:trackingHash(token),p_place:action==='checkout',p_provider:config?.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:action==='checkout'?z.number().positive().parse(body.expected):null,p_source:'website'});
+   if(failure){
+    if(failure.code==='PGRST202'||failure.code==='42883')return error('Checkout setup is incomplete. Please try again later.',503);
+    const allowed=['Device unavailable','Fulfilment unavailable','Invalid promotion','Invalid order total','Review the updated order total'];
+    return error(allowed.includes(failure.message)?failure.message:'Could not create the order. Please try again.',409);
+   }
    if(action==='quote'||!config)return json(data);
-   return json({token,reference:data.reference,total:data.total});
+   const reference=String(data.reference);
+   return json({token,reference,total:data.total,createdAt:data.created_at,
+    ...hostedCheckout(config,{reference,total:Number(data.total),name:order.name,email:order.email})},{status:201});
   }
   if(!db)return error(['login','register','forgot-password'].includes(action)?'Customer accounts are temporarily unavailable. Please try again later.':'This service is awaiting configuration.',503);
   if(action==='newsletter'){
@@ -48,19 +56,21 @@ export async function POST(request:Request,{params}:Props){
    const {error:failure}=await db.from('newsletter_subscriptions').upsert({email:parsed},{onConflict:'email',ignoreDuplicates:true});
    return failure?error('Subscription could not be saved.',500):json({message:'Subscription saved.'});
   }
-  if(action==='resume-payment'){
-   const user=orderUser;
-   if(!user?.email_confirmed_at||!user.email)return error('Sign in with a verified account to pay.',401);
-   const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/).parse(body.token);
+  if(action==='pay-order'||action==='cancel-order'){
+   const reference=z.string().regex(/^INO-[A-F0-9]{12}$/).parse(body.reference);
+   const user=orderUser!;
+   if(!await allowRequest(request,action,user.id))return error('Too many requests. Try again shortly.',429);
+   if(action==='cancel-order'){
+    const {error:failure}=await db.rpc('cancel_unpaid_order',{p_reference:reference,p_user:user.id});
+    return failure?error('This order cannot be cancelled.',409):json({message:'Order cancelled.'});
+   }
    const config=paymentConfig();
-   if(!config)return error('Online checkout is currently unavailable.',503);
-   const provider=config.mode==='sandbox'?'payfast_sandbox':'payfast';
-   const {data:order}=await db.from('orders').select('order_reference,customer_name,customer_email,total_amount,order_source,user_id')
-    .eq('tracking_token_hash',trackingHash(token)).eq('order_status','pending_payment').eq('payment_provider',provider)
-    .gt('created_at',new Date(Date.now()-30*60*1000).toISOString()).maybeSingle();
-   const ownsOrder=order?.user_id===user.id||(order?.order_source==='whatsapp'&&order.customer_email.toLowerCase()===user.email.toLowerCase());
-   if(!order||!ownsOrder)return error('The payment link is unavailable or has expired.',404);
-   return json({token,...hostedCheckout(config,{reference:order.order_reference,total:Number(order.total_amount),name:order.customer_name,email:order.customer_email})});
+   if(!config)return error('Online payments are currently unavailable.',503);
+   const {data:order,error:failure}=await db.rpc('payable_order',{p_reference:reference,p_user:user.id,
+    p_provider:config.mode==='sandbox'?'payfast_sandbox':'payfast'}).maybeSingle();
+   if(failure||!order)return error('This order is not eligible for payment.',409);
+   const details=order as {order_reference:string;total_amount:number;customer_name:string;customer_email:string};
+   return json(hostedCheckout(config,{reference:details.order_reference,total:Number(details.total_amount),name:details.customer_name,email:details.customer_email}));
   }
   if(action==='track'){
    const user=orderUser;
@@ -102,10 +112,23 @@ export async function POST(request:Request,{params}:Props){
    const account=input.data;
    const callback=new URL('/auth/callback',origin);
    if(body.next==='checkout'||body.next==='pay-order')callback.searchParams.set('next',body.next);
+   const device=checkoutDeviceId.safeParse(body.device);
    const {data,error:failure}=await client.auth.signUp({email:account.email,password:account.password,options:{data:{full_name:account.firstName+' '+account.lastName,phone_number:account.phone,store_terms:true,store_privacy:true},emailRedirectTo:callback.href}});
-   if(failure)return error('Registration is temporarily unavailable.');
+   if(failure){
+    if(failure.code==='weak_password')return error('Choose a stronger password and try again.');
+    if(failure.code==='over_email_send_rate_limit'||failure.status===429)
+     return error('Too many verification emails were requested. Please try again shortly.',429);
+    console.error('Customer signup failed', {code:failure.code,status:failure.status});
+    if(failure.code==='email_address_not_authorized'||failure.code==='email_provider_disabled')
+     return error('Customer verification email is temporarily unavailable. Please try again later.',503);
+    return error('Registration is temporarily unavailable. Please try again later.',503);
+   }
    if(data.session)return json({message:'Account created.',signedIn:'yes'});
-   return json({message:'Check your email to verify your account.'});
+   const response=json({message:'Check your email to verify your account.'});
+   if(body.next==='checkout'&&device.success)
+    response.cookies.set('inova-checkout-device',device.data,{httpOnly:true,sameSite:'lax',secure:callback.protocol==='https:',path:'/auth/callback',maxAge:3600});
+   else response.cookies.set('inova-checkout-device','',{path:'/auth/callback',maxAge:0});
+   return response;
   }
   if(action==='forgot-password'){
    const {error:failure}=await client.auth.resetPasswordForEmail(email.parse(body.email),{redirectTo:new URL('/auth/callback?next=reset-password',origin).href});
@@ -113,6 +136,34 @@ export async function POST(request:Request,{params}:Props){
   }
   const user=await currentUser();
   if(!user)return error('Sign in to use this feature.',401);
+  if(action==='support'||action==='support-request'){
+   if(!user.email_confirmed_at)return error('Verify your email address first.',403);
+   if(action==='support'){
+    const result=await db.from('support_requests').select('request_id,subject,message,status,response,created_at,orders(order_reference)')
+     .eq('user_id',user.id).order('created_at',{ascending:false}).limit(50);
+    return result.error?error('Online support is currently unavailable.',503):json({requests:result.data});
+   }
+   if(!await allowRequest(request,action,user.id))return error('Too many requests. Try again shortly.',429);
+   const input=z.object({subject:z.string().trim().min(1).max(100),message:z.string().trim().min(1).max(2000),
+    reference:z.string().trim().regex(/^(INO-[A-F0-9]{12})?$/).default('')}).parse(body);
+   let orderId:string|null=null;
+   if(input.reference){
+    const {data:order,error:failure}=await db.from('orders').select('order_id').eq('order_reference',input.reference).eq('user_id',user.id).maybeSingle();
+    if(failure)return error('Could not check this order. Please try again.',503);
+    if(!order)return error('Order not found in your account.',404);
+    orderId=order.order_id;
+   }
+   const result=await db.from('support_requests').insert({user_id:user.id,order_id:orderId,subject:input.subject,message:input.message});
+   return result.error?error('Could not send your support request.',503):json({message:'Support request sent. Check this page for a reply.'},{status:201});
+  }
+  if(action==='restock'){
+   if(!user.email_confirmed_at)return error('Verify your email address first.',403);
+   const variant=z.uuid().parse(body.variant);
+   const {data,error:failure}=await db.from('public_catalogue').select('id').eq('variant_id',variant).eq('available',false).limit(1).maybeSingle();
+   if(failure||!data)return error('Restock alerts are unavailable for this listing.',409);
+   const saved=await db.from('restock_requests').upsert({user_id:user.id,variant_id:variant},{onConflict:'user_id,variant_id',ignoreDuplicates:true});
+   return saved.error?error('Could not save this alert.',503):json({message:'We’ll notify you in My Account when this product is back in stock.'});
+  }
   if(action==='lists'){
    const lists=z.object({cart:z.array(z.uuid()).max(100),saved:z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(100)}).parse(body);
    const {data,error:failure}=await db.rpc('merge_customer_lists',{p_user:user.id,p_cart:lists.cart,p_wishlist:lists.saved});
@@ -140,14 +191,24 @@ export async function POST(request:Request,{params}:Props){
    return result.error?error('Could not save your preference.',503):json({message:'Preference saved.',subscribed});
   }
   if(action==='account'){
-   const [profile,orders,addresses,notifications,reviews,returns,marketing]=await Promise.all([db.from('profiles').select('full_name,email,phone_number').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,unit_price),payments(transaction_reference,amount,paid_at,payment_status),history:order_status_history(status,occurred_at)').eq('user_id',user.id).order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal,recipient_name,recipient_phone,unit,delivery_instructions,is_default').eq('user_id',user.id).order('address_id'),
+   await db.rpc('maintain_order_deadlines');
+   const [profile,orders,addresses,notifications,reviews,returns,marketing]=await Promise.all([db.from('profiles').select('full_name,email,phone_number,role').eq('user_id',user.id).single(),db.from('orders').select(selectOrder+',items:order_items(item_id,product_name_snapshot,product_details_snapshot,quantity,unit_price),payments(transaction_reference,amount,paid_at,payment_status),history:order_status_history(status,occurred_at),offers:order_revision_offers(offer_id,quote,expires_at,state)').eq('user_id',user.id).eq('offers.state','open').order('created_at',{ascending:false}),db.from('addresses').select('address_id,street,suburb,city,province,postal,recipient_name,recipient_phone,unit,delivery_instructions,is_default').eq('user_id',user.id).order('address_id'),
     db.from('notifications').select('notification_id,title,message,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
     db.from('reviews').select('review_id,rating,comment,moderation_status,products(model_name)').eq('user_id',user.id).order('created_at',{ascending:false}).limit(25),
     db.from('returns').select('return_id,reason,return_status,refund_amount,orders!inner(order_reference,user_id)').eq('orders.user_id',user.id).order('created_at',{ascending:false}).limit(25),
     user.email?db.from('newsletter_subscriptions').select('email').eq('email',user.email.toLowerCase()).maybeSingle():Promise.resolve({data:null,error:null})
    ]);
-   if([profile,orders,addresses,notifications,reviews,returns,marketing].some(result=>result.error))return error('Account information is temporarily unavailable.',503);
-   return json({profile:profile.data,orders:orders.data,addresses:addresses.data,notifications:notifications.data,reviews:reviews.data,returns:returns.data,marketing:Boolean(marketing.data)});
+   const checkoutSchemaAvailable=!orders.error;
+   const legacyOrders=orders.error&&['42703','PGRST200'].includes(orders.error.code)
+    ?await db.from('orders').select(trackingSelect+',items:order_items(item_id,product_name_snapshot,product_details_snapshot,quantity,unit_price),payments(transaction_reference,amount,paid_at,payment_status)').eq('user_id',user.id).order('created_at',{ascending:false})
+    :null;
+   const loadedOrders=legacyOrders??orders;
+   if([profile,loadedOrders,addresses,notifications,reviews,returns,marketing].some(result=>result.error))return error('Account information is temporarily unavailable.',503);
+   const store=await db.from('settings').select('value').eq('key','store').maybeSingle();
+   return json({profile:profile.data,orders:loadedOrders.data,addresses:addresses.data,notifications:notifications.data,reviews:reviews.data,
+    returns:returns.data,marketing:Boolean(marketing.data),collectionAddress:store.data?.value?.collection_address,
+    checkoutSchemaAvailable,paymentsAvailable:checkoutSchemaAvailable&&Boolean(paymentConfig()),
+    orderEmailAvailable:Boolean(process.env.INOVA_RESEND_API_KEY&&process.env.INOVA_EMAIL_FROM&&process.env.INOVA_EMAIL_DISPATCH_SECRET)});
   }
   if(action==='profile'){
    const {error:failure}=await db.from('profiles').update({full_name:z.string().trim().min(1).max(120).parse(body.name),phone_number:phone.parse(body.phone)}).eq('user_id',user.id);

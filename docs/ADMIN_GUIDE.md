@@ -14,8 +14,14 @@ where user_id = 'replace-with-the-verified-owner-uuid';
 - Save a promotion, then use **Save eligible products** to restrict its discount code to the listed product IDs. Leave the field blank for a storewide promotion.
 - Manage variant prices and optional discounts from Products. Device-level price overrides are managed from Inventory. Hide a product to archive it from the storefront.
 - Upload a JPEG, PNG or WebP image under 4.5 MB using the product ID. Enter a variant ID or inventory device ID to attach a photo to a specific option or device. Use your own approved product images in production.
-- Use WhatsApp Orders to quote and reserve stock for an assisted order. Share the private Payfast link with the customer through WhatsApp. It is valid for 30 minutes.
-- Configure delivery fees, collection and policies under Website Settings. Blank fulfilment options are unavailable at checkout.
-- Move verified orders through processing and the appropriate delivery or collection statuses. Reconcile payment-review orders manually before fulfilment.
+- Configure delivery fees, collection, policies, and the reservation window under Website Settings. The default reservation window is 30 minutes. Blank fulfilment options are unavailable at checkout.
+- Move verified orders through processing and the appropriate delivery or collection statuses. For a late or duplicate payment in review, issue the full refund in Payfast and record its reference under **Payments**. Reconciliation refunds stay outside verified sales totals.
 - Review return eligibility, record receipt after physical inspection, then submit an approved refund through Payfast and record its provider reference. Customer refunds recorded here do not send money through Payfast.
 - Filter daily revenue and export CSV from Sales Reports. Reports use verified live Payfast payments and recorded refunds.
+
+## Automatic checkout and departments
+
+- Add and archive categories in Categories. Assign the category ID and product type in Products.
+- Enter watch case size, connectivity, and material on the variant. Record compatible device models in the compatibility editor.
+- In Accessory and combo stock, receive physical stock by quantity. To sell a pre-packed combo, configure its components and price, then receive the assembled units separately.
+- Customers go directly to Payfast after automatic stock reservation. Process only orders with verified payment in Orders.

@@ -6,13 +6,15 @@ The migrations create application tables, storage configuration, service-only ac
 erDiagram
   profiles ||--o| terms_acceptances : accepts
   orders ||--o{ order_status_history : records
+  orders ||--o{ order_approvals : reviews
+  orders ||--o{ order_revision_offers : proposes
   profiles ||--o{ addresses : saves
   products ||--o{ product_variants : has
   product_variants ||--o{ inventory : represents
   products ||--o{ product_images : displays
   profiles ||--o{ orders : owns
   orders ||--|{ order_items : contains
-  inventory ||--o{ order_items : appears_in
+  inventory o|--o{ order_items : allocated_to
   orders ||--o{ payments : records
   orders ||--o{ payment_events : receives
   order_items ||--o| returns : may_request
@@ -21,4 +23,8 @@ erDiagram
   promotions ||--o{ promotion_redemptions : tracks
 ```
 
-An expired reservation is treated as available for listing and reallocation. A late verified payment enters payment review if the original reservation is missing or expired. It cannot claim a device already sold or reserved for another order.
+Migration 012 adds approval status, approval and rejection attribution, customer-visible messages, private notes, payment deadlines and reservation timestamps. Payment status is derived from the order state. Order lines retain their device and price snapshots. Their inventory foreign key is assigned only at approval.
+
+Order review decisions, revised offers and status transitions preserve the original order details and attribution. Customer account queries select only customer-visible fields. The transactional approval and payment functions own the reservation lifecycle. Expired reservations are released in batches, while a verified late payment is recorded for reconciliation.
+
+Migration 013 preserves historical orders and replaces manual review with server-controlled stock reservation. Migration 014 adds categories, compatibility, restock subscriptions, and pre-packed product bundles. Accessory stock totals aggregate individually reservable units to reuse the atomic reservation and payment code for mixed orders.

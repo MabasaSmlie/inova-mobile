@@ -11,7 +11,10 @@ export async function POST(request:Request){
  const sender=process.env.INOVA_EMAIL_FROM;
  const admin=process.env.INOVA_ORDER_EMAIL;
  const db=database();
- if(!db||!key||!sender)return new Response('Email delivery unavailable',{status:503});
+ if(!db)return new Response('Database unavailable',{status:503});
+ const {data:expired,error:deadlineError}=await db.rpc('maintain_order_deadlines');
+ if(deadlineError)return new Response('Order maintenance unavailable',{status:503});
+ if(!key||!sender)return Response.json({expired,emailAvailable:false});
  const {data:rows,error}=await db.rpc('claim_order_emails',{p_admin_enabled:!!admin});
  if(error)return new Response('Queue unavailable',{status:503});
  let sent=0;
@@ -29,5 +32,5 @@ export async function POST(request:Request){
    if(!marked.error)sent++;
   }catch{ /* The lease expires and the next dispatch retries the same event. */ }
  }
- return Response.json({sent,claimed:rows?.length??0});
+ return Response.json({expired,emailAvailable:true,sent,claimed:rows?.length??0});
 }

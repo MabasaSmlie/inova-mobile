@@ -19,3 +19,13 @@
 - [ ] Add automated low-stock alerts. The admin dashboard already shows low-stock counts.
 - [ ] Connect a GitHub repository and configure hosting.
 - [ ] Complete staging acceptance tests with live-shaped traffic, licensed product photos and test merchant credentials.
+
+## Final specification updates
+
+- [x] Implement automatic reservation and immediate hosted payment for new orders.
+- [x] Add proposed iPhone, Apple Watch and accessory prices, departments, category administration and accessory compatibility.
+- [x] Support mixed orders, batch accessory stock, pre-packed combo stock and restock alerts.
+- [ ] Provision approved images, commercial prices, real inventory, business policies, and delivery or collection settings.
+- [ ] Apply migrations through 014 on the hosted project and run a Payfast sandbox purchase from public HTTPS.
+- [ ] Exercise email verification and delivery, concurrent sessions, refund reconciliation and fulfilment on staging.
+- [ ] Build a self-contained end-to-end demo for registration and simulated payments.

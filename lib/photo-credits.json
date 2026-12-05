@@ -1,23 +1,9 @@
 {
-  "iphone-11": {
-    "title": "Back view of iPhone 11 white.jpg",
-    "author": "メイド理世",
-    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_11_white.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
   "iphone-11-new": {
     "license": "CC BY-SA 4.0",
     "title": "IPhone 11 Product RED.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_11_Product_RED.jpg",
     "author": "IToms",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-12": {
-    "title": "IPhone 12 - 3.jpg",
-    "author": "KKPCW",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_-_3.jpg",
-    "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-12-new": {
@@ -26,20 +12,6 @@
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Black_256g.jpg",
     "author": "茅野ふたば",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-13-pro": {
-    "title": "IPhone 13 Pro 20260925 Sierrablau.jpg",
-    "author": "NutzerAusBerlin",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_Pro_20260925_Sierrablau.jpg",
-    "license": "CC0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
-  },
-  "iphone-13-pro-max": {
-    "title": "Iphone 13 pro max.jpg",
-    "author": "Grany29",
-    "source": "https://commons.wikimedia.org/wiki/File:Iphone_13_pro_max.jpg",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
   "iphone-13-pro-max-new": {
     "license": "CC BY-SA 4.0",
@@ -62,25 +34,11 @@
     "author": "茅野ふたば",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
-  "iphone-14": {
-    "title": "IPhone 14 - 3.jpg",
-    "author": "KKPCW（Kyu3）",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_-_3.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
   "iphone-14-new": {
     "license": "CC BY-SA 4.0",
     "title": "IPhone 14 Product Red.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_Product_Red.jpg",
     "author": "Hajoon0102",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-14-pro-max": {
-    "title": "Back of the iPhone 14 Pro Max.jpg",
-    "author": "Hajoon0102",
-    "source": "https://commons.wikimedia.org/wiki/File:Back_of_the_iPhone_14_Pro_Max.jpg",
-    "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-14-pro-max-new": {
@@ -95,20 +53,6 @@
     "title": "IPhone 14 Pro Deep Purple 256g.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_Pro_Deep_Purple_256g.jpg",
     "author": "茅野ふたば",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-15-pro": {
-    "title": "Back view of iPhone 15 Pro Natural titanium.jpg",
-    "author": "メイド理世",
-    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_15_Pro_Natural_titanium.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-15-pro-max": {
-    "title": "IPhone 15 Pro Max and the box, 2023, 01.jpg",
-    "author": "Kgbo",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_Pro_Max_and_the_box,_2023,_01.jpg",
-    "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "iphone-15-pro-max-new": {
@@ -132,20 +76,6 @@
     "author": "メイド理世",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
-  "iphone-16-pro": {
-    "title": "Back of iPhone 16 Pro - 1.jpg",
-    "author": "Kyu3a",
-    "source": "https://commons.wikimedia.org/wiki/File:Back_of_iPhone_16_Pro_-_1.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-16-pro-max": {
-    "title": "IPhone 16 Pro Max Desert Titanium Rear.png",
-    "author": "Padgriffin",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_16_Pro_Max_Desert_Titanium_Rear.png",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
-  },
   "iphone-16-pro-max-new": {
     "license": "CC BY-SA 4.0",
     "title": "Back view of iPhone 16 Pro Max Natural Titanium.jpg",
@@ -167,33 +97,12 @@
     "author": "メイド理世",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
-  "iphone-17": {
-    "title": "IPhone 17 (Lavender) - Backside.jpg",
-    "author": "AzureSaturn",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_(Lavender)_-_Backside.jpg",
-    "license": "CC0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
-  },
   "iphone-17-new": {
     "license": "CC BY-SA 4.0",
     "title": "IPhone 17 unboxing.jpg",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_unboxing.jpg",
     "author": "茅野ふたば",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-17-pro": {
-    "title": "IPhone 17 Pro backside (Cosmic Orange) (Oct 1, 2025).jpg",
-    "author": "茅野ふたば",
-    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_Pro_backside_(Cosmic_Orange)_(Oct_1,_2025).jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
-  },
-  "iphone-17-pro-max": {
-    "title": "Back side Cosmic Orange iPhone 17 Pro Max 2026-08-09 Apple 04.jpg",
-    "author": "P1898",
-    "source": "https://commons.wikimedia.org/wiki/File:Back_side_Cosmic_Orange_iPhone_17_Pro_Max_2026-08-09_Apple_04.jpg",
-    "license": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
   },
   "iphone-17-pro-max-new": {
     "license": "CC0",
@@ -207,6 +116,412 @@
     "title": "IPhone 17 Pro (cropped).jpg",
     "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_Pro_(cropped).jpg",
     "author": "茅野ふたば",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-11-pro-used": {
+    "title": "20191227 iPhone 11 Pro 1.jpg",
+    "author": "Ralph Emmerich",
+    "source": "https://commons.wikimedia.org/wiki/File:20191227_iPhone_11_Pro_1.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-11-pro-new": {
+    "title": "IPhone 11 Pro setup in japanese.jpg",
+    "author": "Tatsuo Yamashita",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_11_Pro_setup_in_japanese.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "iphone-11-pro-max-used": {
+    "title": "Scan of back of iPhone 11 Pro Max Space Grey.jpg",
+    "author": "Dllu",
+    "source": "https://commons.wikimedia.org/wiki/File:Scan_of_back_of_iPhone_11_Pro_Max_Space_Grey.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-11-pro-max-new": {
+    "title": "Iphone 11 pro max.jpg",
+    "author": "Ahmadkurdi44",
+    "source": "https://commons.wikimedia.org/wiki/File:Iphone_11_pro_max.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-mini-used": {
+    "title": "IPhone 12 Mini - 4.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Mini_-_4.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-mini-new": {
+    "title": "IPhone 12 Mini - 2.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Mini_-_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-pro-used": {
+    "title": "IPhone 12 Pro - 3.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Pro_-_3.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-pro-new": {
+    "title": "IPhone 12 Pro - 2.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Pro_-_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-pro-max-used": {
+    "title": "IPhone 12 Pro Max - 3.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Pro_Max_-_3.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-pro-max-new": {
+    "title": "IPhone 12 Pro Max Pacific Blue 128g.jpg",
+    "author": "茅野ふたば",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_Pro_Max_Pacific_Blue_128g.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-mini-used": {
+    "title": "IPhone 13 mini blue.jpg",
+    "author": "茅野ふたば",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_mini_blue.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-mini-new": {
+    "title": "IPhone 13 Mini Grün Freigestellt.png",
+    "author": "DYVER",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_Mini_Gr%C3%BCn_Freigestellt.png",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-plus-used": {
+    "title": "A blue iPhone 14 Plus.jpg",
+    "author": "Kskhh",
+    "source": "https://commons.wikimedia.org/wiki/File:A_blue_iPhone_14_Plus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-plus-new": {
+    "title": "IPhone 14 Plus connected to a charger.jpg",
+    "author": "Kskhh",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_Plus_connected_to_a_charger.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-plus-used": {
+    "title": "IPhone 15 plus.jpg",
+    "author": "Ka Kit Pang",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_plus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-plus-new": {
+    "title": "IPhone 15 Plus.jpeg",
+    "author": "Ka Kit Pang",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_Plus.jpeg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-plus-used": {
+    "title": "Back of iPhone 16 Plus.jpg",
+    "author": "Kyu3a",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_of_iPhone_16_Plus.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-plus-new": {
+    "title": "Back view of iPhone 16 Plus in Pink.jpg",
+    "author": "メイド理世",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_16_Plus_in_Pink.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-11-used": {
+    "title": "Back view of iPhone 11 white.jpg",
+    "author": "メイド理世",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_11_white.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-12-used": {
+    "title": "IPhone 12 - 3.jpg",
+    "author": "KKPCW",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_12_-_3.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-new": {
+    "title": "IPhone 13.jpg",
+    "author": "Kskhh",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-13-pro-used": {
+    "title": "IPhone 13 Pro 20260925 Sierrablau.jpg",
+    "author": "NutzerAusBerlin",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_13_Pro_20260925_Sierrablau.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "iphone-13-pro-max-used": {
+    "title": "Iphone 13 pro max.jpg",
+    "author": "Grany29",
+    "source": "https://commons.wikimedia.org/wiki/File:Iphone_13_pro_max.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "iphone-14-used": {
+    "title": "IPhone 14 - 3.jpg",
+    "author": "KKPCW（Kyu3）",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_14_-_3.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-pro-new": {
+    "title": "Back of the iPhone 14 Pro.jpg",
+    "author": "Hajoon0102",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_of_the_iPhone_14_Pro.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-new": {
+    "title": "IPhone 15 pink.jpg",
+    "author": "茅野ふたば",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_pink.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-new": {
+    "title": "About iPhone 16 Ultramarine.jpg",
+    "author": "メイド理世",
+    "source": "https://commons.wikimedia.org/wiki/File:About_iPhone_16_Ultramarine.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-4-used": {
+    "title": "Apple Watch 4 - California Dial.jpg",
+    "author": "Janothan Parker",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_4_-_California_Dial.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-4-new": {
+    "title": "AppleWatch Series 4 Nike 40mm.jpg",
+    "author": "Dnkography",
+    "source": "https://commons.wikimedia.org/wiki/File:AppleWatch_Series_4_Nike_40mm.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-5-used": {
+    "title": "Apple Watch 5 40mm on my desk.jpg",
+    "author": "Raralu4440",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_5_40mm_on_my_desk.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-5-new": {
+    "title": "IPhone 11 Pro & Apple Watch Series 5.jpg",
+    "author": "Flying Bailey",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_11_Pro_%26_Apple_Watch_Series_5.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "apple-watch-series-6-used": {
+    "title": "Apple Watch S6 (40mm) Gold Aluminum Case + Gold Milanese Loop. (50528057056).jpg",
+    "author": "MIKI Yoshihito from Sapporo City,Hokkaido., JAPAN",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_S6_(40mm)_Gold_Aluminum_Case_%2B_Gold_Milanese_Loop._(50528057056).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "apple-watch-series-6-new": {
+    "title": "At London 2024 065.jpg",
+    "author": "Photograph by Mike Peel ( www.mikepeel.net ).",
+    "source": "https://commons.wikimedia.org/wiki/File:At_London_2024_065.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-7-used": {
+    "title": "Apple Watch Series 7 Black 45mm.jpg",
+    "author": "Luther King School Photos",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_7_Black_45mm.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-7-new": {
+    "title": "Apple Watch Series 7; January 2022 (01).jpg",
+    "author": "MIKI Yoshihito",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_7;_January_2022_(01).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "apple-watch-series-8-used": {
+    "title": "Apple Watch Series 8 45mm GPS+LTE.jpg",
+    "author": "LHY0215",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_8_45mm_GPS%2BLTE.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-8-new": {
+    "title": "Apple Watch 8 with Box (cropped).jpg",
+    "author": "iGeeksBlog",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_8_with_Box_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-9-used": {
+    "title": "Apple Watch Series 9 1 2023-11-14.jpg",
+    "author": "F ASTILY",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_9_1_2023-11-14.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-9-new": {
+    "title": "Apple Watch Series 9 (cropped).jpg",
+    "author": "F ASTILY",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_9_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-series-10-new": {
+    "title": "Apple Watch S10. (54037613714).jpg",
+    "author": "MIKI Yoshihito from Sapporo City,Hokkaido., JAPAN",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_S10._(54037613714).jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "apple-watch-series-11-used": {
+    "title": "Two Apple Watch Series 11 (cropped).png",
+    "author": "极客湾Geekerwan",
+    "source": "https://commons.wikimedia.org/wiki/File:Two_Apple_Watch_Series_11_(cropped).png",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "apple-watch-series-11-new": {
+    "title": "现场把玩iPhone 17系列新机：优缺点全部讲清！ (20250910)-00.07.05.003.png",
+    "author": "极客湾Geekerwan",
+    "source": "https://commons.wikimedia.org/wiki/File:%E7%8E%B0%E5%9C%BA%E6%8A%8A%E7%8E%A9iPhone_17%E7%B3%BB%E5%88%97%E6%96%B0%E6%9C%BA%EF%BC%9A%E4%BC%98%E7%BC%BA%E7%82%B9%E5%85%A8%E9%83%A8%E8%AE%B2%E6%B8%85%EF%BC%81_(20250910)-00.07.05.003.png",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "apple-watch-se-used": {
+    "title": "Watch SE (2nd generation).jpg",
+    "author": "茅野ふたば",
+    "source": "https://commons.wikimedia.org/wiki/File:Watch_SE_(2nd_generation).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-se-new": {
+    "title": "Apple Watch SE 2 (GPS + Cellular, 40mm, Midnight) with Anchor Blue Sport Loop.jpg",
+    "author": "AzureSaturn",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_SE_2_(GPS_%2B_Cellular,_40mm,_Midnight)_with_Anchor_Blue_Sport_Loop.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "apple-watch-ultra-used": {
+    "title": "Apple Watch Ultra - 3.jpg",
+    "author": "KKPCW（Kyu3）",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Ultra_-_3.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-ultra-new": {
+    "title": "Apple Watch Ultra - 5.jpg",
+    "author": "KKPCW（Kyu3）",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Ultra_-_5.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-ultra-2-used": {
+    "title": "Apple Watch Ultra 2.jpg",
+    "author": "Pangalau",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Ultra_2.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "apple-watch-ultra-3-used": {
+    "title": "AppleWatchUltra3.jpg",
+    "author": "GrayBear1220",
+    "source": "https://commons.wikimedia.org/wiki/File:AppleWatchUltra3.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "apple-watch-ultra-3-new": {
+    "title": "Apple Watch Ultra 3 Ti Ocean Band (2026) 04.jpg",
+    "author": "Gpkp",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Ultra_3_Ti_Ocean_Band_(2026)_04.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-14-pro-max-used": {
+    "title": "Back of the iPhone 14 Pro Max.jpg",
+    "author": "Hajoon0102",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_of_the_iPhone_14_Pro_Max.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-pro-used": {
+    "title": "Back view of iPhone 15 Pro Natural titanium.jpg",
+    "author": "メイド理世",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_view_of_iPhone_15_Pro_Natural_titanium.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-15-pro-max-used": {
+    "title": "IPhone 15 Pro Max and the box, 2023, 01.jpg",
+    "author": "Kgbo",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_15_Pro_Max_and_the_box,_2023,_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-pro-used": {
+    "title": "Back of iPhone 16 Pro - 1.jpg",
+    "author": "Kyu3a",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_of_iPhone_16_Pro_-_1.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-16-pro-max-used": {
+    "title": "IPhone 16 Pro Max Desert Titanium Rear.png",
+    "author": "Padgriffin",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_16_Pro_Max_Desert_Titanium_Rear.png",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "iphone-17-used": {
+    "title": "IPhone 17 (Lavender) - Backside.jpg",
+    "author": "AzureSaturn",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_(Lavender)_-_Backside.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "iphone-17-pro-used": {
+    "title": "IPhone 17 Pro backside (Cosmic Orange) (Oct 1, 2025).jpg",
+    "author": "茅野ふたば",
+    "source": "https://commons.wikimedia.org/wiki/File:IPhone_17_Pro_backside_(Cosmic_Orange)_(Oct_1,_2025).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "iphone-17-pro-max-used": {
+    "title": "Back side Cosmic Orange iPhone 17 Pro Max 2026-08-09 Apple 04.jpg",
+    "author": "P1898",
+    "source": "https://commons.wikimedia.org/wiki/File:Back_side_Cosmic_Orange_iPhone_17_Pro_Max_2026-08-09_Apple_04.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "apple-watch-series-10-used": {
+    "title": "Apple Watch 10.jpeg",
+    "author": "KK IN HK",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_Watch_10.jpeg",
+    "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   }
 }

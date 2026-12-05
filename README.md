@@ -19,7 +19,7 @@ $env:Path = $inovaNode.FullName + ';' + $env:Path
 npm.cmd run dev -- --webpack --hostname 127.0.0.1
 ```
 
-Open http://localhost:3000. Without Supabase in `.env.local`, development mode shows a clearly labelled sample catalogue for browsing and requires sign-in for checkout. The sample catalogue has proposed prices and illustrative artwork. Checkout requires a verified Supabase account, live inventory and a configured Payfast merchant account. Customers enter payment details on Payfast. The sample catalogue is for browsing.
+Open http://localhost:3000. Without Supabase in `.env.local`, development mode shows a sample catalogue for browsing. The sample catalogue has proposed prices and illustrative artwork. With the database configured, verified customers place unpaid orders. Checkout checks and reserves published stock, then opens Payfast. Administrators process verified paid orders. The configured Payfast merchant handles payment details.
 
 The administrator portal is at http://localhost:3000/admin. Without Supabase, the page links to a development inventory preview. Real administration requires a configured Supabase owner account. The brief did not supply delivery fees, a collection address, business email or final policies. Configure those before launch.
 

@@ -1,10 +1,7 @@
 import {NextResponse as Response} from 'next/server';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {adminUser,database} from '@/lib/server';
-import {money} from '@/lib/catalog';
-import {parseCheckout} from '@/lib/validation';
-import {paymentConfig,trackingHash} from '@/lib/payment';
 import {allowRequest,isCrossOrigin} from '@/lib/request-security';
 type Props={params:Promise<{action:string}>};
 const required=z.string().trim().min(1).max(200);
@@ -13,8 +10,15 @@ const bool=z.union([z.boolean(),z.enum(['true','false'])]).transform(v=>v===true
 const amount=z.coerce.number().gt(0).max(100000000);
 const nullableAmount=z.preprocess(v=>v===''||v===undefined?null:v,amount.nullable());
 const nullableCount=z.preprocess(v=>v===''||v===undefined?null:v,z.coerce.number().int().nonnegative().nullable());
-const product=z.object({product_id:z.uuid().optional(),model_name:required,slug:z.string().regex(/^[a-z0-9-]{1,80}$/),description:optional,screen_size:required,processor:required,camera:required,release_year:z.coerce.number().int().min(2007).max(2100),is_featured:bool,is_new_arrival:bool.optional(),is_active:bool});
-const variant=z.object({variant_id:z.uuid().optional(),product_id:z.uuid(),sku:required,storage_capacity:z.coerce.number().int().positive(),colour:required,condition:z.enum(['Brand-new','Pre-owned']),price:amount,discount_price:nullableAmount,warranty_months:nullableCount});
+const product=z.object({product_id:z.uuid().optional(),model_name:required,slug:z.string().regex(/^[a-z0-9-]{1,80}$/),description:optional,screen_size:optional,processor:optional,camera:optional,release_year:z.coerce.number().int().min(0).max(2100),is_featured:bool,is_new_arrival:bool.optional(),is_active:bool,
+ product_type:z.enum(['iphone','watch','accessory','bundle']).optional(),category_id:z.uuid().or(z.literal('')).optional().transform(value=>value===''?null:value),
+ specifications:z.string().max(4000).optional().transform(value=>value===undefined?undefined:
+  Object.fromEntries(value.split(/\r?\n/).filter(line=>line.includes(':')).map(line=>{
+   const separator=line.indexOf(':');
+   return [line.slice(0,separator).trim(),line.slice(separator+1).trim()];
+  })))});
+const variant=z.object({variant_id:z.uuid().optional(),product_id:z.uuid(),sku:required,storage_capacity:z.coerce.number().int().nonnegative(),colour:optional,condition:z.enum(['Brand-new','Pre-owned']),price:amount,discount_price:nullableAmount,warranty_months:nullableCount,
+ watch_case_size:optional.optional(),connectivity:optional.optional(),material:optional.optional()});
 const stock=z.object({inventory_id:z.uuid().optional(),variant_id:z.uuid(),sku:required,imei_number:required.or(z.literal('')).optional(),serial_number:required.or(z.literal('')).optional(),battery_health:nullableCount,condition_grade:optional.nullable().optional(),purchase_cost:nullableAmount,selling_price_override:nullableAmount,stock_status:z.enum(['available','unavailable'])});
 const promotion=z.object({promotion_id:z.uuid().optional(),promotion_name:required,discount_code:required.transform(v=>v.toUpperCase()),discount_type:z.enum(['percentage','fixed']),discount_value:amount,usage_limit:nullableCount,is_daily_deal:bool.optional(),end_date:z.union([z.literal(''),z.iso.date()]).transform(v=>v?v+'T21:59:59Z':null),is_active:bool});
 const error=(message:string,status=400)=>Response.json({error:message},{status});
@@ -61,25 +65,38 @@ export async function POST(request:Request,{params}:Props){
   const body=await request.text();
   if(body.length>30000)return error('Request too large.',413);
   const values=JSON.parse(body);
-  if(action==='whatsapp'){
-   const config=paymentConfig();
-   if(!config)return error('Configure Payfast before creating an assisted order.',503);
-   const ids=z.string().trim().transform(v=>v.split(/[,\s]+/)).pipe(z.array(z.uuid()).min(1).max(10)).parse(values.devices);
-   const customer=parseCheckout({...values,ids});
-   customer.email=customer.email.toLowerCase();
-   const reserve=z.enum(['quote','reserve']).parse(values.mode)==='reserve';
-   const token=randomBytes(32).toString('base64url');
-   const {data,error:failed}=await db.rpc('checkout_devices',{p_ids:ids,p_customer:customer,p_user:null,p_token:trackingHash(token),
-    p_reserve:reserve,p_provider:config.mode==='sandbox'?'payfast_sandbox':'payfast',p_expected:reserve?amount.parse(values.expected):null,p_source:'whatsapp'});
-   if(failed)return error('Review the devices, fulfilment and quoted total, then try again.',409);
-   if(!reserve)return Response.json({message:'Quoted total '+money(Number(data.total))+'. Enter this total to reserve the order.'});
-   await db.from('audit_logs').insert({admin_id:user.id,action:'reserve',entity_type:'whatsapp_order',entity_id:data.reference});
-   const paymentLink=config.origin+'/pay-order#'+token;
-   return Response.json({message:'Order '+data.reference+' reserved for 30 minutes. Share this private link with the customer: '+paymentLink});
+  if(action==='reconcile-payment'){
+   const refund=z.object({payment:z.uuid(),reference:required}).parse(values);
+   const {error:failure}=await db.rpc('reconcile_order_refund',{p_payment:refund.payment,p_admin:user.id,p_reference:refund.reference});
+   return failure?error('Could not record the refund. Check the payment and refund reference.',409):Response.json({message:'Reconciliation refund recorded.'});
   }
   let entity:string|undefined;
   let result:{error:unknown};
-  if(action==='product'){
+  if(action==='support'){
+   const data=z.object({request_id:z.uuid(),response:z.string().trim().min(1).max(2000)}).parse(values);
+   const {error:failure}=await db.rpc('resolve_support_request',{p_request:data.request_id,p_admin:user.id,p_response:data.response});
+   return failure?error('Could not resolve this request. Refresh the inbox and try again.',409):Response.json({message:'Reply saved and customer notified.'});
+  }
+  if(action==='accessory-stock'){
+   const data=z.object({variant_id:z.uuid(),quantity:z.coerce.number().int().min(1).max(500),purchase_cost:nullableAmount,
+    threshold:z.coerce.number().int().min(0).max(500)}).parse(values);
+   entity=data.variant_id;
+   result=await db.rpc('receive_accessory_stock',{p_variant:entity,p_quantity:data.quantity,p_cost:data.purchase_cost,p_threshold:data.threshold});
+  }else if(action==='combo'){
+   const data=z.object({product_id:z.uuid(),components:z.string().max(3000)}).parse(values);
+   const items=z.array(z.object({variant_id:z.uuid(),quantity:z.coerce.number().int().min(1).max(20)})).min(2).max(10)
+    .parse(data.components.split(',').map(component=>{const [variant_id,quantity]=component.trim().split(':');return {variant_id,quantity};}));
+   entity=data.product_id;
+   result=await db.rpc('configure_stocked_combo',{p_product:entity,p_components:items});
+  }else if(action==='category'){
+   const {category_id,...data}=z.object({category_id:z.uuid().optional(),category_name:required,slug:z.string().regex(/^[a-z0-9-]{1,80}$/),description:optional,is_active:bool}).parse(values);
+   entity=category_id;
+   result=entity?await db.from('categories').update(data).eq('category_id',entity):await db.from('categories').insert(data);
+  }else if(action==='compatibility'){
+   const data=z.object({variant_id:z.uuid(),models:z.string().max(2000)}).parse(values);
+   entity=data.variant_id;
+   result=await db.rpc('set_accessory_compatibility',{p_variant:entity,p_models:[...new Set(data.models.split(',').map(model=>model.trim()).filter(Boolean))]});
+  }else if(action==='product'){
    const data=product.parse(values);entity=data.product_id;
    result=entity?await db.from('products').update(data).eq('product_id',entity):await db.from('products').insert(data);
   }else if(action==='variant'){
@@ -110,7 +127,9 @@ export async function POST(request:Request,{params}:Props){
    entity=z.uuid().parse(values.return_id);
    result=await db.rpc('record_refund',{p_return:entity,p_reference:required.parse(values.provider_reference),p_amount:amount.parse(values.amount)});
   }else if(action==='settings'){
-   const config=z.object({announcement:optional,banner_title:optional.optional(),banner_text:optional.optional(),collection_address:optional,delivery_fee:nullableCount,privacy:optional,terms:optional,returns:optional,warranty:optional}).parse(values);
+   const config=z.object({announcement:optional,banner_title:optional.optional(),banner_text:optional.optional(),collection_address:optional,
+    delivery_estimate:z.string().trim().max(160).optional(),collection_estimate:z.string().trim().max(160).optional(),
+    delivery_fee:nullableCount,reservation_minutes:z.preprocess(value=>value===''||value===undefined?30:value,z.coerce.number().int().min(5).max(120)),privacy:optional,terms:optional,returns:optional,warranty:optional}).parse(values);
    const {data}=await db.from('settings').select('value').eq('key','store').single();
    result=await db.from('settings').upsert({key:'store',value:{...data?.value,...config}});
    entity='store';
